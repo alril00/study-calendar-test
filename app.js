@@ -856,8 +856,8 @@ function renderSelectedDay() {
 
     if (visibleLessons.length === 0 && dayExams.length === 0) {
         let emptyText = 'Нет занятий';
-        if (sessionStatus === 'session') emptyText = 'В этот день экзаменов нет';
-        else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') emptyText = 'Каникулы — занятий нет';
+        if (sessionStatus === 'session') emptyText = 'Нет кзаменов';
+        else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') emptyText = 'Каникулы';
         else if (sessionStatus === 'holiday') emptyText = 'Праздничный выходной';
 
         listEl.innerHTML = `
@@ -1281,29 +1281,13 @@ function copyScriptableCode() {
 
     const jsonData = JSON.stringify(payload);
 
-    const widgetCode = `// Расписание пар — Scriptable Widget (Offline)
+    const widgetCode = `// Расписание пар — Scriptable Widget
 const DATA = ${jsonData};
 
 const DEFAULT_RU_HOLIDAYS = [
   "01-01","01-02","01-03","01-04","01-05","01-06","01-07","01-08",
   "02-23","03-08","05-01","05-09","06-12","11-04"
 ];
-
-const widget = new ListWidget();
-widget.setPadding(14, 16, 14, 16);
-
-const bgGradient = new LinearGradient();
-bgGradient.colors = [new Color("#0f172a"), new Color("#1e293b")];
-bgGradient.locations = [0, 1];
-widget.backgroundGradient = bgGradient;
-
-const titleColor = Color.white();
-const subColor = new Color("#94a3b8");
-const accentBlue = new Color("#3b82f6");
-const accentAmber = new Color("#f59e0b");
-const mutedBar = new Color("#475569");
-const badgeBg = new Color("#3b82f6", 0.25);
-const badgeText = new Color("#93c5fd");
 
 function toISODate(d) {
   const y = d.getFullYear();
@@ -1312,22 +1296,15 @@ function toISODate(d) {
   return y + "-" + m + "-" + day;
 }
 
-function getStartOfWeek(dateStr) {
-  const d = new Date(dateStr + "T00:00:00");
-  let day = d.getDay();
-  day = day === 0 ? 7 : day;
-  d.setDate(d.getDate() - (day - 1));
-  d.setHours(0, 0, 0, 0);
-  return d;
-}
-
 function getAcademicWeek(dateObj) {
   if (!DATA.startDate) return 0;
-  const target = new Date(dateObj);
-  target.setHours(0, 0, 0, 0);
-  const week1Monday = getStartOfWeek(DATA.startDate);
-  if (target.getTime() < week1Monday.getTime()) return 0;
-  const diffDays = Math.floor((target.getTime() - week1Monday.getTime()) / 86400000);
+  const target = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  const parts = DATA.startDate.split("-").map(Number);
+  const start = new Date(parts[0], parts[1] - 1, parts[2]);
+  let day = start.getDay() === 0 ? 7 : start.getDay();
+  start.setDate(start.getDate() - (day - 1));
+  if (target < start) return 0;
+  const diffDays = Math.floor((target - start) / (1000 * 60 * 60 * 24));
   const weekNum = Math.floor(diffDays / 7) + 1;
   return weekNum > 45 ? 0 : weekNum;
 }
@@ -1339,18 +1316,13 @@ function isWeekMatching(ruleStr, weekNum) {
   if (["все", "каждую", "*", ""].includes(str)) return true;
   if (["чет", "чёт", "четные", "чётные"].includes(str)) return weekNum % 2 === 0;
   if (["нечет", "нечёт", "нечетные", "нечётные"].includes(str)) return weekNum % 2 !== 0;
-
-  const parts = str.split(",");
-  for (let part of parts) {
+  for (let part of str.split(",")) {
     part = part.trim().replace(/нед\\.?/g, "").trim();
     if (!part) continue;
     if (part.includes("-")) {
       const [s, e] = part.split("-").map(n => parseInt(n.trim(), 10));
       if (!isNaN(s) && !isNaN(e) && weekNum >= s && weekNum <= e) return true;
-    } else {
-      const num = parseInt(part, 10);
-      if (!isNaN(num) && num === weekNum) return true;
-    }
+    } else if (parseInt(part, 10) === weekNum) return true;
   }
   return false;
 }
@@ -1364,7 +1336,8 @@ function getDayStatus(dateObj) {
     return "session";
   }
   if (DATA.sessionEnd && key > DATA.sessionEnd) {
-    const endWeek = getAcademicWeek(new Date(DATA.sessionEnd + "T00:00:00"));
+    const p = DATA.sessionEnd.split("-").map(Number);
+    const endWeek = getAcademicWeek(new Date(p[0], p[1] - 1, p[2]));
     if (endWeek > 0 && endWeek < 45) return "after_session";
   }
   if (DATA.useHolidays !== false && DEFAULT_RU_HOLIDAYS.includes(key.slice(5))) {
@@ -1374,76 +1347,108 @@ function getDayStatus(dateObj) {
 }
 
 function timeToMinutes(t) {
-  if (!t) return -1;
-  const parts = t.split(":").map(Number);
-  return parts.length >= 2 ? parts[0] * 60 + parts[1] : -1;
+  if (!t) return 0;
+  const parts = String(t).split(":").map(Number);
+  const h = isNaN(parts[0]) ? 0 : parts[0];
+  const m = isNaN(parts[1]) ? 0 : parts[1];
+  return h * 60 + m;
 }
 
+// --- ЦВЕТА (Адаптация под светлую и тёмную тему iOS) ---
+const bgColor = Color.dynamic(new Color("#ffffff"), new Color("#111827"));
+const titleColor = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
+const subColor = Color.dynamic(new Color("#64748b"), new Color("#94a3b8"));
+const accentBlue = Color.dynamic(new Color("#2563eb"), new Color("#3b82f6"));
+const accentAmber = Color.dynamic(new Color("#d97706"), new Color("#f59e0b"));
+const badgeBg = Color.dynamic(new Color("#dbeafe"), new Color("#1d4ed8", 0.35));
+const badgeText = Color.dynamic(new Color("#1d4ed8"), new Color("#93c5fd"));
+const mutedBar = Color.dynamic(new Color("#cbd5e1"), new Color("#475569"));
+
+// --- ДАННЫЕ ---
 const now = new Date();
 const isoDate = toISODate(now);
-const daysRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
-const monthsRu = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-const dateLabel = daysRu[now.getDay()].toUpperCase() + ", " + now.getDate() + " " + monthsRu[now.getMonth()].toUpperCase();
-
 const status = getDayStatus(now);
 const weekNum = getAcademicWeek(now);
-let weekLabel = weekNum > 0 ? weekNum + " неделя" : "Каникулы";
-if (status === "session") weekLabel = "Сессия";
-else if (status === "vacation" || status === "after_session") weekLabel = "Каникулы";
-else if (status === "holiday") weekLabel = "Праздник";
+const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+const nowMinutes = now.getHours() * 60 + now.getMinutes();
 
-const header = widget.addStack();
-header.layoutHorizontally();
-header.centerAlignContent();
+const daysRus = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+const monthsRus = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const dateHeaderStr = (daysRus[now.getDay()] + ", " + now.getDate() + " " + monthsRus[now.getMonth()]).toUpperCase();
 
-const dateTxt = header.addText(dateLabel);
-dateTxt.font = Font.boldSystemFont(11);
-dateTxt.textColor = subColor;
-
-header.addSpacer();
-
-const badge = header.addStack();
-badge.backgroundColor = badgeBg;
-badge.cornerRadius = 6;
-badge.setPadding(2, 7, 2, 7);
-const badgeTxt = badge.addText(weekLabel);
-badgeTxt.font = Font.boldSystemFont(10.5);
-badgeTxt.textColor = badgeText;
-
-widget.addSpacer(10);
-
-const ruDay = now.getDay() === 0 ? 7 : now.getDay();
 const dayExams = (DATA.exams || [])
   .filter(ex => ex.date === isoDate)
   .map(ex => ({ ...ex, isExam: true }));
 
 let dayLessons = [];
-if (status === "normal" && ruDay !== 7) {
+if (status === "normal" && dayOfWeek !== 7) {
   dayLessons = (DATA.schedule || [])
-    .filter(l => l.day === ruDay && isWeekMatching(l.weeks, weekNum))
+    .filter(l => Number(l.day) === dayOfWeek && isWeekMatching(l.weeks, weekNum))
     .map(l => ({ ...l, isExam: false }));
 }
 
-const allItems = [...dayExams, ...dayLessons].sort(
-  (a, b) => timeToMinutes(a.timeStart) - timeToMinutes(b.timeStart)
+const todayItems = [...dayExams, ...dayLessons].sort((a, b) =>
+  timeToMinutes(a.timeStart) - timeToMinutes(b.timeStart)
 );
 
-if (allItems.length === 0) {
+// --- ВЁРСТКА ВИДЖЕТА ---
+const widget = new ListWidget();
+widget.backgroundColor = bgColor;
+widget.setPadding(12, 14, 12, 14);
+
+const header = widget.addStack();
+header.layoutHorizontally();
+header.centerAlignContent();
+
+const dateLabel = header.addText(dateHeaderStr);
+dateLabel.font = Font.boldSystemFont(11);
+dateLabel.textColor = subColor;
+
+header.addSpacer();
+
+let badgeStr = weekNum > 0 ? weekNum + " неделя" : "Каникулы";
+if (status === "session") badgeStr = "Сессия";
+else if (status === "vacation" || status === "after_session") badgeStr = "Каникулы";
+else if (status === "holiday") badgeStr = "Праздник";
+
+const badge = header.addStack();
+badge.backgroundColor = badgeBg;
+badge.cornerRadius = 6;
+badge.setPadding(2, 7, 2, 7);
+const weekLabel = badge.addText(badgeStr);
+weekLabel.font = Font.boldSystemFont(10);
+weekLabel.textColor = badgeText;
+
+widget.addSpacer(8);
+
+if (todayItems.length === 0) {
   widget.addSpacer();
-  const emptyText = status === "session" ? "Сегодня экзаменов нет 🎉" : "Сегодня пар нет 🎉";
-  const emptyTxt = widget.addText(emptyText);
-  emptyTxt.font = Font.semiboldSystemFont(14);
-  emptyTxt.textColor = subColor;
-  emptyTxt.centerAlignText();
+  const empty = widget.addText(status === "session" ? "Сегодня экзаменов нет" : "Сегодня пар нет");
+  empty.font = Font.semiboldSystemFont(15);
+  empty.textColor = subColor;
+  empty.centerAlignText();
   widget.addSpacer();
 } else {
-  const nowMinutes = now.getHours() * 60 + now.getMinutes();
-  const visibleItems = allItems.slice(0, 3);
+  const maxShow = 3;
+
+  // Скрываем прошедшие пары, если всего пар > 3, чтобы всегда показывать актуальные
+  const upcoming = todayItems.filter(l => {
+    const s = timeToMinutes(l.timeStart);
+    const e = l.timeEnd ? timeToMinutes(l.timeEnd) : (s + 90);
+    return nowMinutes <= e;
+  });
+
+  let sourceList = upcoming.length > 0 ? upcoming : todayItems;
+  if (sourceList.length < maxShow && todayItems.length > sourceList.length) {
+    sourceList = todayItems.slice(-maxShow);
+  }
+
+  const visibleLessons = sourceList.slice(0, maxShow);
   let nextHighlighted = false;
 
-  visibleItems.forEach((l, idx) => {
+  visibleLessons.forEach((l, idx) => {
     const startMin = timeToMinutes(l.timeStart);
-    const parsedEnd = timeToMinutes(l.timeEnd);
+    const parsedEnd = l.timeEnd ? timeToMinutes(l.timeEnd) : 0;
     const endMin = parsedEnd > 0 ? parsedEnd : (startMin + 90);
     const isPast = nowMinutes > endMin;
 
@@ -1458,7 +1463,7 @@ if (allItems.length === 0) {
     itemRow.centerAlignContent();
 
     const bar = itemRow.addStack();
-    bar.size = new Size(3.5, 34);
+    bar.size = new Size(3.5, 28);
     bar.cornerRadius = 2;
     if (l.isExam && !isPast) {
       bar.backgroundColor = accentAmber;
@@ -1466,37 +1471,45 @@ if (allItems.length === 0) {
       bar.backgroundColor = isCurrentOrNext ? accentBlue : mutedBar;
     }
 
-    itemRow.addSpacer(9);
+    itemRow.addSpacer(8);
 
     const textCol = itemRow.addStack();
     textCol.layoutVertically();
-    textCol.spacing = 4;
 
     const titlePrefix = l.isExam ? "[" + (l.type || "Экзамен") + "] " : "";
     const subjText = textCol.addText(titlePrefix + l.subject);
-    subjText.font = Font.semiboldSystemFont(13.5);
+    subjText.font = Font.semiboldSystemFont(13);
     subjText.textColor = isPast ? subColor : titleColor;
     subjText.lineLimit = 1;
 
-    const timeStr = l.timeStart + (l.timeEnd ? "–" + l.timeEnd : "");
+    const timeStr = l.timeStart + (l.timeEnd ? "\\u2013" + l.timeEnd : "");
     const detailsParts = [timeStr];
-    if (l.room) {
-      const r = l.room.trim();
-      detailsParts.push(/^ауд/i.test(r) ? r : "ауд. " + r);
-    }
-
-    const detailsText = textCol.addText(detailsParts.join("  •  "));
-    detailsText.font = Font.mediumSystemFont(11.5);
+    if (l.room) detailsParts.push(l.room);
+    const detailsText = textCol.addText(detailsParts.join("  \\u2022  "));
+    detailsText.font = Font.mediumSystemFont(11);
     detailsText.textColor = (l.isExam && !isPast) ? accentAmber : subColor;
     detailsText.lineLimit = 1;
 
-    if (idx < visibleItems.length - 1) {
-      widget.addSpacer(8);
+    if (idx < visibleLessons.length - 1) {
+      widget.addSpacer(6);
     }
   });
+
+  if (sourceList.length > maxShow) {
+    widget.addSpacer(4);
+    const more = widget.addText("+ ещё " + (sourceList.length - maxShow) + " пар(ы)");
+    more.font = Font.mediumSystemFont(10);
+    more.textColor = accentBlue;
+  }
 }
 
-Script.setWidget(widget);
+widget.addSpacer();
+
+if (config.runsInWidget) {
+  Script.setWidget(widget);
+} else {
+  widget.presentMedium();
+}
 Script.complete();`;
 
     copyTextToClipboard(widgetCode);

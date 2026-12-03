@@ -27,6 +27,17 @@ input[type="date"]::-webkit-date-and-time-value {
     text-align: left;
 }
 
+input[type="date"],
+input[type="time"] {
+    -webkit-appearance: none;
+    appearance: none;
+    text-align: left;
+    min-height: 2.5rem;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+}
+
 .calendar-grid {
     display: grid;
     grid-template-columns: 2.2rem repeat(7, minmax(0, 1fr));
@@ -347,6 +358,11 @@ body.widget-mode .widget-empty {
     font-size: 13px;
     font-weight: 600;
     color: #64748b;
+}
+
+div[id$="-modal"]>div {
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
 }
 
 /* Тёмная тема (если включена на телефоне) */
