@@ -1052,6 +1052,250 @@ function copyWidgetLink() {
     showNotification("Ссылка для виджета скопирована!");
 }
 
+function copyScriptableCode() {
+    const shareUrl = generateShareUrl();
+    const startStr = appSettings.startDate || "2026-09-01";
+    const script = `const SHARE_URL = ${JSON.stringify(shareUrl)};
+const START_DATE_STR = ${JSON.stringify(startStr)};
+
+const LZDecompress = (function() {
+  const keyStrUriSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
+  const baseReverseDic = {};
+  function getBaseValue(alphabet, character) {
+    if (!baseReverseDic[alphabet]) {
+      baseReverseDic[alphabet] = {};
+      for (let i = 0; i < alphabet.length; i++) baseReverseDic[alphabet][alphabet.charAt(i)] = i;
+    }
+    return baseReverseDic[alphabet][character];
+  }
+  function _decompress(length, resetValue, getNextValue) {
+    const dictionary = [], enLargeIn = 4, dictSize = 4, numBits = 3, result = [], f = String.fromCharCode;
+    let next, entry = "", i, w, bits, resb, maxpower, power, c, data = { val: getNextValue(0), position: resetValue, index: 1 };
+    for (i = 0; i < 3; i += 1) dictionary[i] = i;
+    bits = 0; maxpower = Math.pow(2, 2); power = 1;
+    while (power != maxpower) {
+      resb = data.val & data.position; data.position >>= 1;
+      if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
+      bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
+    }
+    switch (next = bits) {
+      case 0: bits = 0; maxpower = Math.pow(2, 8); power = 1;
+        while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
+        c = f(bits); break;
+      case 1: bits = 0; maxpower = Math.pow(2, 16); power = 1;
+        while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
+        c = f(bits); break;
+      case 2: return "";
+    }
+    dictionary[3] = c; w = c; result.push(c);
+    let eIn = enLargeIn, dSize = dictSize, nBits = numBits;
+    while (true) {
+      if (data.index > length) return "";
+      bits = 0; maxpower = Math.pow(2, nBits); power = 1;
+      while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
+      switch (c = bits) {
+        case 0: bits = 0; maxpower = Math.pow(2, 8); power = 1;
+          while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
+          dictionary[dSize++] = f(bits); c = dSize - 1; eIn--; break;
+        case 1: bits = 0; maxpower = Math.pow(2, 16); power = 1;
+          while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
+          dictionary[dSize++] = f(bits); c = dSize - 1; eIn--; break;
+        case 2: return result.join('');
+      }
+      if (eIn == 0) { eIn = Math.pow(2, nBits); nBits++; }
+      if (dictionary[c]) { entry = dictionary[c]; } else { if (c === dSize) { entry = w + w.charAt(0); } else { return null; } }
+      result.push(entry); dictionary[dSize++] = w + entry.charAt(0); eIn--; w = entry;
+      if (eIn == 0) { eIn = Math.pow(2, nBits); nBits++; }
+    }
+  }
+  return function(input) {
+    if (input == null || input == "") return null;
+    input = input.replace(/ /g, "+");
+    return _decompress(input.length, 32, idx => getBaseValue(keyStrUriSafe, input.charAt(idx)));
+  };
+})();
+
+function decodeSchedule(url) {
+  try {
+    const parts = String(url).split("#data=");
+    if (parts.length < 2) return [];
+    const clean = parts[1].trim();
+    if (clean.startsWith("c:")) {
+      const str = LZDecompress(clean.slice(2));
+      if (!str) return [];
+      const nl = str.indexOf("\\n");
+      const dict = str.slice(0, nl).split("|");
+      const rows = str.slice(nl + 1).split(";");
+      const fmtTime = t => t.length === 4 ? t.slice(0, 2) + ":" + t.slice(2) : t;
+      return rows.map(r => {
+        const p = r.split("~");
+        return {
+          day: Number(p[0]),
+          timeStart: fmtTime(p[1] || ""),
+          timeEnd: fmtTime(p[2] || ""),
+          subject: p[3] !== "" ? dict[parseInt(p[3], 36)] : "",
+          room: p[5] !== "" ? dict[parseInt(p[5], 36)] : "",
+          weeks: p[7] || "все"
+        };
+      });
+    }
+    const b64 = decodeURIComponent(clean);
+    const raw = JSON.parse(Data.fromBase64String(b64).toRawString());
+    if (Array.isArray(raw) && Array.isArray(raw[0])) {
+      const hasId = raw[0].length >= 9;
+      const off = hasId ? 1 : 0;
+      return raw.map(item => ({
+        day: Number(item[off]),
+        timeStart: item[off + 1],
+        timeEnd: item[off + 2],
+        subject: item[off + 3],
+        room: item[off + 5],
+        weeks: item[off + 7] || "все"
+      }));
+    }
+    return raw;
+  } catch (e) { return []; }
+}
+
+function getAcademicWeek(dateObj) {
+  const [sy, sm, sd] = START_DATE_STR.split("-").map(Number);
+  const target = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  const start = new Date(sy, sm - 1, sd);
+  let day = start.getDay() === 0 ? 7 : start.getDay();
+  start.setDate(start.getDate() - (day - 1));
+  if (target < start) return 0;
+  const diffDays = Math.floor((target - start) / 86400000);
+  const w = Math.floor(diffDays / 7) + 1;
+  return w > 45 ? 0 : w;
+}
+
+function isWeekMatching(ruleStr, weekNum) {
+  if (weekNum <= 0) return false;
+  if (!ruleStr) return true;
+  const str = ruleStr.toLowerCase().trim();
+  if (["все", "каждую", "*", ""].includes(str)) return true;
+  if (["чет", "чёт", "четные", "чётные"].includes(str)) return weekNum % 2 === 0;
+  if (["нечет", "нечёт", "нечетные", "нечётные"].includes(str)) return weekNum % 2 !== 0;
+  for (let part of str.split(",")) {
+    part = part.trim().replace(/нед\\.?/g, '').trim();
+    if (!part) continue;
+    if (part.includes("-")) {
+      const [s, e] = part.split("-").map(n => parseInt(n.trim(), 10));
+      if (!isNaN(s) && !isNaN(e) && weekNum >= s && weekNum <= e) return true;
+    } else if (parseInt(part, 10) === weekNum) return true;
+  }
+  return false;
+}
+
+function timeToMinutes(t) {
+  if (!t) return 0;
+  const parts = t.split(":").map(Number);
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+}
+
+const bgColor = Color.dynamic(new Color("#ffffff", 0.85), new Color("#111827", 0.85));
+const titleColor = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
+const subColor = Color.dynamic(new Color("#64748b"), new Color("#94a3b8"));
+const accentBlue = Color.dynamic(new Color("#2563eb"), new Color("#3b82f6"));
+const badgeBg = Color.dynamic(new Color("#dbeafe", 0.8), new Color("#1d4ed8", 0.35));
+const badgeText = Color.dynamic(new Color("#1d4ed8"), new Color("#93c5fd"));
+const mutedBar = Color.dynamic(new Color("#cbd5e1"), new Color("#475569"));
+
+const now = new Date();
+const weekNum = getAcademicWeek(now);
+const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
+const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+const daysRus = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
+const monthsRus = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const dateHeaderStr = (daysRus[now.getDay()] + ", " + now.getDate() + " " + monthsRus[now.getMonth()]).toUpperCase();
+
+const allLessons = decodeSchedule(SHARE_URL);
+const todayLessons = allLessons
+  .filter(l => l.day === dayOfWeek && isWeekMatching(l.weeks, weekNum))
+  .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+
+const widget = new ListWidget();
+widget.backgroundColor = bgColor;
+widget.setPadding(12, 14, 12, 14);
+widget.url = SHARE_URL.split("#")[0];
+
+const header = widget.addStack();
+header.layoutHorizontally();
+header.centerAlignContent();
+const dateLabel = header.addText(dateHeaderStr);
+dateLabel.font = Font.boldSystemFont(11);
+dateLabel.textColor = subColor;
+header.addSpacer();
+const badge = header.addStack();
+badge.backgroundColor = badgeBg;
+badge.cornerRadius = 6;
+badge.setPadding(2, 7, 2, 7);
+const weekLabel = badge.addText(weekNum > 0 ? weekNum + " неделя" : "Каникулы");
+weekLabel.font = Font.boldSystemFont(10);
+weekLabel.textColor = badgeText;
+
+widget.addSpacer(8);
+
+if (todayLessons.length === 0) {
+  widget.addSpacer();
+  const empty = widget.addText("Сегодня пар нет");
+  empty.font = Font.semiboldSystemFont(15);
+  empty.textColor = subColor;
+  empty.centerAlignText();
+  widget.addSpacer();
+} else {
+  const maxShow = 3;
+  const visibleLessons = todayLessons.slice(0, maxShow);
+  visibleLessons.forEach((l, idx) => {
+    const startMin = timeToMinutes(l.timeStart);
+    const parsedEnd = timeToMinutes(l.timeEnd);
+    const endMin = parsedEnd > 0 ? parsedEnd : (startMin + 90);
+    const isPast = nowMinutes > endMin;
+    let isCurrentOrNext = false;
+    if (!isPast) {
+      if (idx === 0) isCurrentOrNext = true;
+      else if (nowMinutes > timeToMinutes(visibleLessons[idx - 1].timeEnd)) isCurrentOrNext = true;
+    }
+    const itemRow = widget.addStack();
+    itemRow.layoutHorizontally();
+    itemRow.centerAlignContent();
+    const bar = itemRow.addStack();
+    bar.size = new Size(3.5, 28);
+    bar.cornerRadius = 2;
+    bar.backgroundColor = isCurrentOrNext ? accentBlue : mutedBar;
+    itemRow.addSpacer(8);
+    const textCol = itemRow.addStack();
+    textCol.layoutVertically();
+    const subjText = textCol.addText(l.subject);
+    subjText.font = Font.semiboldSystemFont(13);
+    subjText.textColor = isPast ? subColor : titleColor;
+    subjText.lineLimit = 1;
+    const timeStr = l.timeStart + (l.timeEnd ? "\\u2013" + l.timeEnd : "");
+    const detailsParts = [timeStr];
+    if (l.room) detailsParts.push(l.room);
+    const detailsText = textCol.addText(detailsParts.join("  \\u2022  "));
+    detailsText.font = Font.mediumSystemFont(11);
+    detailsText.textColor = subColor;
+    detailsText.lineLimit = 1;
+    if (idx < visibleLessons.length - 1) widget.addSpacer(6);
+  });
+  if (todayLessons.length > maxShow) {
+    widget.addSpacer(4);
+    const more = widget.addText("+ ещё " + (todayLessons.length - maxShow) + " пар(ы)");
+    more.font = Font.mediumSystemFont(10);
+    more.textColor = accentBlue;
+  }
+}
+widget.addSpacer();
+if (config.runsInWidget) Script.setWidget(widget);
+else widget.presentMedium();
+Script.complete();`;
+
+    copyTextToClipboard(script);
+    showNotification("Код для Scriptable скопирован!");
+}
+
 // ==========================================
 // 7. СИСТЕМА КОПИРОВАНИЯ (FALLBACK)
 // ==========================================
@@ -1365,6 +1609,8 @@ function initWidgetModeIfNeeded() {
 
     document.body.appendChild(container);
 }
+
+
 
 
 window.onload = initApp;

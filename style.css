@@ -234,7 +234,7 @@ body.widget-mode {
 
 /* Контейнер-карточка виджета */
 body.widget-mode .widget-container {
-    background: rgba(15, 23, 42, 0.82) !important;
+    background: rgba(15, 23, 42, 0.55) !important;
     /* глубокий тёмный с прозрачностью */
     backdrop-filter: blur(20px) saturate(190%);
     /* эффект размытия */

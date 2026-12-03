@@ -455,7 +455,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
                             </svg>
-                            Виджет на рабочий стол Android
+                            Виджет на рабочий стол
                         </div>
                         <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
@@ -677,26 +677,45 @@
                 </div>
 
                 <p class="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
-                    Нажмите кнопку ниже — скопируется готовая ссылка с вашим текущим расписанием и датой начала
+                    Нажмите нужную кнопку ниже — скопируется готовая ссылка с вашим текущим расписанием и датой начала
                     семестра. Если позже поменяете расписание или дату семестра, просто скопируйте ссылку заново.
                 </p>
 
-                <button onclick="copyWidgetLink()"
-                    class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition mb-4">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
-                    </svg>
-                    Скопировать ссылку для виджета
-                </button>
+                <div class="grid grid-cols-2 gap-2 mb-4">
+                    <button onclick="copyScriptableCode()"
+                        class="py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <span>Для iPhone</span>
+                    </button>
+                    <button onclick="copyWidgetLink()"
+                        class="py-2.5 px-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition">
+                        <span>Для Android</span>
+                    </button>
+                </div>
 
                 <div
-                    class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-                    <div class="font-bold text-slate-800 dark:text-slate-100">Как добавить на экран Android:</div>
-                    <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
-                        <li>Установите бесплатное приложение <b>AnyWidget</b> из
-                            Google Play и создайте свой виджет, используя ссылку сверху.</li>
-                    </ol>
+                    class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
+                    <div>
+                        <div class="font-bold text-slate-800 dark:text-slate-100 mb-1">iPhone (через Scriptable):</div>
+                        <p class="leading-relaxed">Нажмите <b>«Для iPhone»</b> — скопируется готовый код уже с вашим
+                            расписанием и датой начала семестра.
+
+                        </p> <span class="leading-relaxed">
+                            Откройте приложение <b>Scriptable</b> → <b>+</b> → вставьте
+                            код → добавьте виджет Scriptable
+                            на экран → зажмите виджет и нажмите "Изменить виджет" → в пункте "Script"
+                            выберите
+                            последний добавленный скрипт.
+                        </span>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200/70 dark:border-slate-700/70">
+                        <div class="font-bold text-slate-800 dark:text-slate-100 mb-1">Android (через AnyWidget):</div>
+                        <p class="leading-relaxed">Нажмите <b>«Для Android»</b> — скопируется ссылка.
+                            
+                        </p><span class="leading-relaxed">
+                                Добавьте
+                                веб-виджет <b>AnyWidget</b> на экран и вставьте эту ссылку в настройки URL.
+                            </span>
+                    </div>
                 </div>
             </div>
         </div>
