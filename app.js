@@ -2,6 +2,7 @@
 // 1. ДАННЫЕ, ПРОФИЛИ И НАСТРОЙКИ
 // ==========================================
 let profiles = []; // [{ id, name, schedule: [], startDate: 'YYYY-MM-DD' }]
+let exams = []; // [{ id, date: 'YYYY-MM-DD', timeStart: '09:00', subject, type, room, teacher }]
 const APP_VERSION = "1.5";
 let activeProfileId = null;
 let schedule = []; // Ссылка на массив пар активного профиля
@@ -13,15 +14,23 @@ function getActiveProfile() {
 
 function saveProfiles() {
     const active = getActiveProfile();
+    // В saveProfiles():
     if (active) {
         active.schedule = schedule;
+        active.exams = exams;
         active.startDate = appSettings.startDate;
+        active.sessionStart = appSettings.sessionStart;
+        active.sessionEnd = appSettings.sessionEnd;
+        active.vacationStart = appSettings.vacationStart; active.vacationEnd = appSettings.vacationEnd;
     }
+
+
     localStorage.setItem("study_calendar_profiles_v1", JSON.stringify({
         activeProfileId,
         profiles
     }));
     localStorage.setItem("study_calendar_schedule_v2", JSON.stringify(schedule));
+
 }
 
 function saveSchedule() {
@@ -243,8 +252,63 @@ function deleteLessonNote() {
 
 let appSettings = {
     theme: 'light',
-    startDate: '' // Будет вычислено при старте, если пусто
+    startDate: '', // Будет вычислено при старте, если пусто,
+    sessionStart: '',
+    sessionEnd: '',
+    vacationStart: '',
+    vacationEnd: '',
+    useHolidays: true,
 };
+
+function syncSettingsInputs() {
+    const setVal = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val || '';
+    };
+    setVal('settings-start-date', appSettings.startDate);
+    setVal('settings-session-start', appSettings.sessionStart);
+    setVal('settings-session-end', appSettings.sessionEnd);
+    setVal('settings-vacation-start', appSettings.vacationStart);
+    setVal('settings-vacation-end', appSettings.vacationEnd);
+
+    const themeEl = document.getElementById('theme-toggle');
+    if (themeEl) themeEl.checked = appSettings.theme === 'dark';
+
+    const holEl = document.getElementById('settings-holidays-toggle');
+    if (holEl) holEl.checked = appSettings.useHolidays !== false;
+}
+
+function loadSettings() {
+    const saved = localStorage.getItem("study_calendar_settings_v2");
+    if (saved) {
+        try {
+            appSettings = { ...appSettings, ...JSON.parse(saved) };
+        } catch (e) { }
+    }
+
+    if (!appSettings.startDate) {
+        const y = todayDate.getMonth() < 7 ? todayDate.getFullYear() - 1 : todayDate.getFullYear();
+        appSettings.startDate = `${y}-09-01`;
+    }
+    syncSettingsInputs();
+}
+
+function saveSettings() {
+    appSettings.startDate = document.getElementById('settings-start-date')?.value || appSettings.startDate;
+    appSettings.sessionStart = document.getElementById('settings-session-start')?.value || '';
+    appSettings.sessionEnd = document.getElementById('settings-session-end')?.value || '';
+    appSettings.vacationStart = document.getElementById('settings-vacation-start')?.value || '';
+    appSettings.vacationEnd = document.getElementById('settings-vacation-end')?.value || '';
+    appSettings.theme = document.getElementById('theme-toggle')?.checked ? 'dark' : 'light';
+    appSettings.useHolidays = document.getElementById('settings-holidays-toggle')?.checked ?? true;
+
+    // Сохраняем в localStorage ПОСЛЕ чтения всех полей
+    localStorage.setItem("study_calendar_settings_v2", JSON.stringify(appSettings));
+    saveProfiles();
+    applyTheme();
+    updateHeader();
+    renderAll();
+}
 
 const todayDate = new Date();
 let displayMonthDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
@@ -272,32 +336,34 @@ function initApp() {
     checkAppUpdates();
 }
 
-function loadSettings() {
-    const saved = localStorage.getItem("study_calendar_settings_v2");
-    if (saved) {
-        try {
-            appSettings = { ...appSettings, ...JSON.parse(saved) };
-        } catch (e) { }
-    }
+// function loadSettings() {
+//     const saved = localStorage.getItem("study_calendar_settings_v2");
+//     if (saved) {
+//         try {
+//             appSettings = { ...appSettings, ...JSON.parse(saved) };
+//         } catch (e) { }
+//     }
 
-    // Если дата старта не задана, ставим 1 сентября текущего (или прошлого) уч. года
-    if (!appSettings.startDate) {
-        const y = todayDate.getMonth() < 7 ? todayDate.getFullYear() - 1 : todayDate.getFullYear();
-        appSettings.startDate = `${y}-09-01`;
-    }
-    document.getElementById('settings-start-date').value = appSettings.startDate;
-    document.getElementById('theme-toggle').checked = appSettings.theme === 'dark';
-}
+//     // Если дата старта не задана, ставим 1 сентября текущего (или прошлого) уч. года
+//     if (!appSettings.startDate) {
+//         const y = todayDate.getMonth() < 7 ? todayDate.getFullYear() - 1 : todayDate.getFullYear();
+//         appSettings.startDate = `${y}-09-01`;
+//     }
+//     document.getElementById('settings-start-date').value = appSettings.startDate;
+//     document.getElementById('theme-toggle').checked = appSettings.theme === 'dark';
+// }
 
-function saveSettings() {
-    appSettings.startDate = document.getElementById('settings-start-date').value || appSettings.startDate;
-    appSettings.theme = document.getElementById('theme-toggle').checked ? 'dark' : 'light';
-    localStorage.setItem("study_calendar_settings_v2", JSON.stringify(appSettings));
-    saveProfiles();
-    applyTheme();
-    updateHeader();
-    renderAll();
-}
+// function saveSettings() {
+//     appSettings.startDate = document.getElementById('settings-start-date').value || appSettings.startDate;
+//     appSettings.theme = document.getElementById('theme-toggle').checked ? 'dark' : 'light';
+//     localStorage.setItem("study_calendar_settings_v2", JSON.stringify(appSettings));
+//     appSettings.sessionStart = document.getElementById('settings-session-start')?.value || '';
+//     appSettings.sessionEnd = document.getElementById('settings-session-end')?.value || '';
+//     saveProfiles();
+//     applyTheme();
+//     updateHeader();
+//     renderAll();
+// }
 
 function toggleTheme() {
     saveSettings();
@@ -346,6 +412,13 @@ function loadSchedule() {
     activeProfileId = active.id;
     schedule = active.schedule || [];
     if (active.startDate) {
+        exams = active.exams || [];
+        if (active.sessionStart !== undefined) appSettings.sessionStart = active.sessionStart;
+        if (active.sessionEnd !== undefined) appSettings.sessionEnd = active.sessionEnd;
+        if (active.vacationStart !== undefined) appSettings.vacationStart = active.vacationStart;
+        if (active.vacationEnd !== undefined) appSettings.vacationEnd = active.vacationEnd;
+        syncSettingsInputs();
+
         appSettings.startDate = active.startDate;
         const startInput = document.getElementById('settings-start-date');
         if (startInput) startInput.value = appSettings.startDate;
@@ -469,6 +542,85 @@ function isWeekMatching(ruleStr, weekNum) {
     return false;
 }
 
+const DEFAULT_RU_HOLIDAYS = [
+    "01-01", "01-02", "01-03", "01-04", "01-05", "01-06", "01-07", "01-08", // Новогодние
+    "02-23", // День защитника Отечества
+    "03-08", // Международный женский день
+    "05-01", // Праздник Весны и Труда
+    "05-09", // День Победы
+    "06-12", // День России
+    "11-04"  // День народного единства
+];
+
+function isDefaultHoliday(dateObj) {
+    if (appSettings.useHolidays === false) return false;
+    const key = getDateKey(dateObj);
+    if (forcedStudyDays.includes(key)) return false;
+    const mmdd = key.slice(5); // 'MM-DD'
+    return DEFAULT_RU_HOLIDAYS.includes(mmdd);
+}
+
+let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
+
+function getDaySessionStatus(dateObj) {
+    const key = getDateKey(dateObj);
+
+    // 1. Проверяем ручной период каникул
+    if (appSettings.vacationStart && appSettings.vacationEnd &&
+        key >= appSettings.vacationStart && key <= appSettings.vacationEnd) {
+        return 'vacation';
+    }
+
+    // 2. Проверяем сессию
+    const sStart = appSettings.sessionStart;
+    const sEnd = appSettings.sessionEnd;
+    if (sStart && sEnd && key >= sStart && key <= sEnd) {
+        return 'session';
+    }
+
+    // 3. После окончания сессии (если она до 45-й недели)
+    if (sEnd && key > sEnd) {
+        const endWeek = getAcademicWeek(new Date(sEnd + 'T00:00:00'));
+        if (endWeek > 0 && endWeek < 45) {
+            return 'after_session';
+        }
+    }
+
+    // 4. Гос. праздник
+    if (isDefaultHoliday(dateObj)) {
+        return 'holiday';
+    }
+
+    return 'normal';
+}
+
+function getLessonsForDay(date, includeSkipped = false) {
+    const status = getDaySessionStatus(date);
+    if (['session', 'after_session', 'vacation', 'holiday'].includes(status)) {
+        return [];
+    }
+
+    const dayOfWeek = getRussianDayOfWeek(date);
+    if (dayOfWeek === 7) return [];
+    const weekNum = getAcademicWeek(date);
+    const datePrefix = getDateKey(date) + "_";
+
+    return schedule
+        .filter(item => {
+            if (item.day !== dayOfWeek || !isWeekMatching(item.weeks, weekNum)) return false;
+            if (!includeSkipped && skippedLessons.includes(datePrefix + item.id)) return false;
+            return true;
+        })
+        .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+}
+
+function getExamsForDay(dateObj) {
+    const key = getDateKey(dateObj);
+    return (exams || [])
+        .filter(ex => ex.date === key)
+        .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+}
+
 // ==========================================
 // 4. РЕНДЕР ИНТЕРФЕЙСА
 // ==========================================
@@ -476,18 +628,23 @@ function updateHeader() {
     const dayOfWeekStr = dayNamesShort[getRussianDayOfWeek(todayDate) - 1];
     const dateStr = `${dayOfWeekStr}, ${todayDate.getDate()} ${monthNamesGenitive[todayDate.getMonth()].slice(0, 3)}`;
 
+    const sessionStatus = getDaySessionStatus(todayDate);
     const currentWeek = getAcademicWeek(todayDate);
     let weekStr = "";
-    if (currentWeek === 0) weekStr = "Каникулы";
-    else {
-        const isEven = currentWeek % 2 === 0;
+
+    if (sessionStatus === 'session') {
+        weekStr = "Сессия";
+    } else if (sessionStatus === 'vacation' || sessionStatus === 'after_session' || currentWeek === 0) {
+        weekStr = "Каникулы";
+    } else if (sessionStatus === 'holiday') {
+        weekStr = "Выходной (праздник)";
+    } else {
         weekStr = `${currentWeek} неделя`;
     }
 
     document.getElementById('compact-header-date').textContent = dateStr;
     document.getElementById('compact-header-week').textContent = weekStr;
 }
-
 function selectToday() {
     selectedCalendarDate = new Date(todayDate);
     displayMonthDate = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
@@ -539,20 +696,26 @@ function onDateClick(dateObj) {
     renderSelectedDay();
 }
 
-function getLessonsForDay(date, includeSkipped = false) {
-    const dayOfWeek = getRussianDayOfWeek(date);
-    if (dayOfWeek === 7) return [];
-    const weekNum = getAcademicWeek(date);
-    const datePrefix = getDateKey(date) + "_";
+// function getLessonsForDay(date, includeSkipped = false) {
+//     const status = getDaySessionStatus(date);
+//     // Во время сессии и после окончания сессии (до 45-й недели) обычные пары не показываем
+//     if (status === 'session' || status === 'after_session') {
+//         return [];
+//     }
 
-    return schedule
-        .filter(item => {
-            if (item.day !== dayOfWeek || !isWeekMatching(item.weeks, weekNum)) return false;
-            if (!includeSkipped && skippedLessons.includes(datePrefix + item.id)) return false;
-            return true;
-        })
-        .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
-}
+//     const dayOfWeek = getRussianDayOfWeek(date);
+//     if (dayOfWeek === 7) return [];
+//     const weekNum = getAcademicWeek(date);
+//     const datePrefix = getDateKey(date) + "_";
+
+//     return schedule
+//         .filter(item => {
+//             if (item.day !== dayOfWeek || !isWeekMatching(item.weeks, weekNum)) return false;
+//             if (!includeSkipped && skippedLessons.includes(datePrefix + item.id)) return false;
+//             return true;
+//         })
+//         .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+// }
 
 function renderCalendar() {
     const grid = document.getElementById('calendar-grid');
@@ -617,9 +780,11 @@ function renderCalendar() {
                 inner.className = 'today-bubble border-blue-500 text-blue-600 dark:text-blue-400';
             }
 
-            if (getLessonsForDay(dayDate).length > 0 && !isSelected) {
+            const hasLessons = getLessonsForDay(dayDate).length > 0;
+            const hasExams = getExamsForDay(dayDate).length > 0;
+            if ((hasLessons || hasExams) && !isSelected) {
                 const dot = document.createElement('div');
-                dot.className = 'has-lessons-dot bg-blue-500';
+                dot.className = `has-lessons-dot ${hasExams ? 'bg-amber-500' : 'bg-blue-500'}`;
                 cell.appendChild(dot);
             }
 
@@ -645,23 +810,61 @@ function renderSelectedDay() {
     const listEl = document.getElementById('day-lessons-list');
     const dayOfWeek = getRussianDayOfWeek(selectedCalendarDate);
     const weekNum = getAcademicWeek(selectedCalendarDate);
+    const sessionStatus = getDaySessionStatus(selectedCalendarDate);
 
     document.getElementById('selected-day-title').textContent = `${dayFullNames[dayOfWeek]}, ${selectedCalendarDate.getDate()} ${monthNamesGenitive[selectedCalendarDate.getMonth()]}`;
-    document.getElementById('selected-day-subtitle').textContent = weekNum > 0 ? `${weekNum}-я неделя` : 'Вне семестра';
 
+    let subtitleText = weekNum > 0 ? `${weekNum}-я неделя` : 'Вне семестра';
+    if (sessionStatus === 'session') subtitleText = 'Сессия';
+    else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') subtitleText = 'Каникулы';
+    else if (sessionStatus === 'holiday') subtitleText = 'Выходной (гос. праздник)';
+    document.getElementById('selected-day-subtitle').textContent = subtitleText;
+
+
+    const dayExams = getExamsForDay(selectedCalendarDate);
     const allDayLessons = getLessonsForDay(selectedCalendarDate, true);
     const visibleLessons = getLessonsForDay(selectedCalendarDate, false);
     const skippedCount = allDayLessons.length - visibleLessons.length;
 
+
     openedSwipeCard = null;
     listEl.innerHTML = '';
 
-    if (visibleLessons.length === 0) {
+    // 1. Сначала выводим экзамены и консультации на этот день
+    dayExams.forEach(ex => {
+        const examCard = document.createElement('div');
+        examCard.className = 'p-3 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/40 flex flex-col gap-1 shadow-sm cursor-pointer mb-2 transition hover:border-amber-400';
+        examCard.onclick = () => openEditExamForm(ex.id);
+        examCard.innerHTML = `
+            <div class="flex items-center justify-between gap-2">
+                <span class="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-900/60 px-2 py-0.5 rounded-md">
+                    ${ex.timeStart}
+                </span>
+                <span class="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-white/80 dark:bg-slate-900 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-full">
+                    ${ex.type || 'Экзамен'}
+                </span>
+            </div>
+            <div class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug mt-0.5">${ex.subject}</div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                ${ex.room ? `<span class="text-amber-700 dark:text-amber-400 font-semibold">• ${ex.room}</span>` : ''}
+                ${ex.teacher ? `<span>• ${ex.teacher}</span>` : ''}
+            </div>
+        `;
+        listEl.appendChild(examCard);
+    });
+
+
+    if (visibleLessons.length === 0 && dayExams.length === 0) {
+        let emptyText = 'Нет занятий';
+        if (sessionStatus === 'session') emptyText = 'В этот день экзаменов нет';
+        else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') emptyText = 'Каникулы — занятий нет';
+        else if (sessionStatus === 'holiday') emptyText = 'Праздничный выходной';
+
         listEl.innerHTML = `
             <div class="py-6 text-center bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700">
-                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400">Нет занятий</p>
+                <p class="text-sm font-semibold text-slate-600 dark:text-slate-400">${emptyText}</p>
             </div>`;
-    } else {
+    } else if (visibleLessons.length > 0) {
         visibleLessons.forEach(l => {
             const noteText = getLessonNote(selectedCalendarDate, l.id);
             const wrapper = document.createElement('div');
@@ -827,6 +1030,18 @@ function renderSelectedDay() {
         restoreBtn.textContent = `Вернуть скрытые пары (${skippedCount})`;
         listEl.appendChild(restoreBtn);
     }
+
+    if (sessionStatus === 'holiday') {
+        const forceBtn = document.createElement('button');
+        forceBtn.onclick = () => {
+            forcedStudyDays.push(getDateKey(selectedCalendarDate));
+            renderAll();
+        };
+        forceBtn.className = 'w-full mt-2 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100/70 dark:bg-slate-800/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 transition';
+        forceBtn.textContent = 'Показать пары';
+        listEl.appendChild(forceBtn);
+    }
+
 }
 
 // ==========================================
@@ -1053,255 +1268,238 @@ function copyWidgetLink() {
 }
 
 function copyScriptableCode() {
-    const shareUrl = generateShareUrl();
-    const startStr = appSettings.startDate || "2026-09-01";
-    const script = `const SHARE_URL = ${JSON.stringify(shareUrl)};
-const START_DATE_STR = ${JSON.stringify(startStr)};
+    const payload = {
+        startDate: appSettings.startDate || "",
+        sessionStart: appSettings.sessionStart || "",
+        sessionEnd: appSettings.sessionEnd || "",
+        vacationStart: appSettings.vacationStart || "",
+        vacationEnd: appSettings.vacationEnd || "",
+        useHolidays: appSettings.useHolidays !== false,
+        schedule: schedule || [],
+        exams: exams || []
+    };
 
-const LZDecompress = (function() {
-  const keyStrUriSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
-  const baseReverseDic = {};
-  function getBaseValue(alphabet, character) {
-    if (!baseReverseDic[alphabet]) {
-      baseReverseDic[alphabet] = {};
-      for (let i = 0; i < alphabet.length; i++) baseReverseDic[alphabet][alphabet.charAt(i)] = i;
-    }
-    return baseReverseDic[alphabet][character];
-  }
-  function _decompress(length, resetValue, getNextValue) {
-    const dictionary = [], enLargeIn = 4, dictSize = 4, numBits = 3, result = [], f = String.fromCharCode;
-    let next, entry = "", i, w, bits, resb, maxpower, power, c, data = { val: getNextValue(0), position: resetValue, index: 1 };
-    for (i = 0; i < 3; i += 1) dictionary[i] = i;
-    bits = 0; maxpower = Math.pow(2, 2); power = 1;
-    while (power != maxpower) {
-      resb = data.val & data.position; data.position >>= 1;
-      if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); }
-      bits |= (resb > 0 ? 1 : 0) * power; power <<= 1;
-    }
-    switch (next = bits) {
-      case 0: bits = 0; maxpower = Math.pow(2, 8); power = 1;
-        while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
-        c = f(bits); break;
-      case 1: bits = 0; maxpower = Math.pow(2, 16); power = 1;
-        while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
-        c = f(bits); break;
-      case 2: return "";
-    }
-    dictionary[3] = c; w = c; result.push(c);
-    let eIn = enLargeIn, dSize = dictSize, nBits = numBits;
-    while (true) {
-      if (data.index > length) return "";
-      bits = 0; maxpower = Math.pow(2, nBits); power = 1;
-      while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
-      switch (c = bits) {
-        case 0: bits = 0; maxpower = Math.pow(2, 8); power = 1;
-          while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
-          dictionary[dSize++] = f(bits); c = dSize - 1; eIn--; break;
-        case 1: bits = 0; maxpower = Math.pow(2, 16); power = 1;
-          while (power != maxpower) { resb = data.val & data.position; data.position >>= 1; if (data.position == 0) { data.position = resetValue; data.val = getNextValue(data.index++); } bits |= (resb > 0 ? 1 : 0) * power; power <<= 1; }
-          dictionary[dSize++] = f(bits); c = dSize - 1; eIn--; break;
-        case 2: return result.join('');
-      }
-      if (eIn == 0) { eIn = Math.pow(2, nBits); nBits++; }
-      if (dictionary[c]) { entry = dictionary[c]; } else { if (c === dSize) { entry = w + w.charAt(0); } else { return null; } }
-      result.push(entry); dictionary[dSize++] = w + entry.charAt(0); eIn--; w = entry;
-      if (eIn == 0) { eIn = Math.pow(2, nBits); nBits++; }
-    }
-  }
-  return function(input) {
-    if (input == null || input == "") return null;
-    input = input.replace(/ /g, "+");
-    return _decompress(input.length, 32, idx => getBaseValue(keyStrUriSafe, input.charAt(idx)));
-  };
-})();
+    const jsonData = JSON.stringify(payload);
 
-function decodeSchedule(url) {
-  try {
-    const parts = String(url).split("#data=");
-    if (parts.length < 2) return [];
-    const clean = parts[1].trim();
-    if (clean.startsWith("c:")) {
-      const str = LZDecompress(clean.slice(2));
-      if (!str) return [];
-      const nl = str.indexOf("\\n");
-      const dict = str.slice(0, nl).split("|");
-      const rows = str.slice(nl + 1).split(";");
-      const fmtTime = t => t.length === 4 ? t.slice(0, 2) + ":" + t.slice(2) : t;
-      return rows.map(r => {
-        const p = r.split("~");
-        return {
-          day: Number(p[0]),
-          timeStart: fmtTime(p[1] || ""),
-          timeEnd: fmtTime(p[2] || ""),
-          subject: p[3] !== "" ? dict[parseInt(p[3], 36)] : "",
-          room: p[5] !== "" ? dict[parseInt(p[5], 36)] : "",
-          weeks: p[7] || "все"
-        };
-      });
-    }
-    const b64 = decodeURIComponent(clean);
-    const raw = JSON.parse(Data.fromBase64String(b64).toRawString());
-    if (Array.isArray(raw) && Array.isArray(raw[0])) {
-      const hasId = raw[0].length >= 9;
-      const off = hasId ? 1 : 0;
-      return raw.map(item => ({
-        day: Number(item[off]),
-        timeStart: item[off + 1],
-        timeEnd: item[off + 2],
-        subject: item[off + 3],
-        room: item[off + 5],
-        weeks: item[off + 7] || "все"
-      }));
-    }
-    return raw;
-  } catch (e) { return []; }
+    const widgetCode = `// Расписание пар — Scriptable Widget (Offline)
+const DATA = ${jsonData};
+
+const DEFAULT_RU_HOLIDAYS = [
+  "01-01","01-02","01-03","01-04","01-05","01-06","01-07","01-08",
+  "02-23","03-08","05-01","05-09","06-12","11-04"
+];
+
+const widget = new ListWidget();
+widget.setPadding(14, 16, 14, 16);
+
+const bgGradient = new LinearGradient();
+bgGradient.colors = [new Color("#0f172a"), new Color("#1e293b")];
+bgGradient.locations = [0, 1];
+widget.backgroundGradient = bgGradient;
+
+const titleColor = Color.white();
+const subColor = new Color("#94a3b8");
+const accentBlue = new Color("#3b82f6");
+const accentAmber = new Color("#f59e0b");
+const mutedBar = new Color("#475569");
+const badgeBg = new Color("#3b82f6", 0.25);
+const badgeText = new Color("#93c5fd");
+
+function toISODate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return y + "-" + m + "-" + day;
+}
+
+function getStartOfWeek(dateStr) {
+  const d = new Date(dateStr + "T00:00:00");
+  let day = d.getDay();
+  day = day === 0 ? 7 : day;
+  d.setDate(d.getDate() - (day - 1));
+  d.setHours(0, 0, 0, 0);
+  return d;
 }
 
 function getAcademicWeek(dateObj) {
-  const [sy, sm, sd] = START_DATE_STR.split("-").map(Number);
-  const target = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-  const start = new Date(sy, sm - 1, sd);
-  let day = start.getDay() === 0 ? 7 : start.getDay();
-  start.setDate(start.getDate() - (day - 1));
-  if (target < start) return 0;
-  const diffDays = Math.floor((target - start) / 86400000);
-  const w = Math.floor(diffDays / 7) + 1;
-  return w > 45 ? 0 : w;
+  if (!DATA.startDate) return 0;
+  const target = new Date(dateObj);
+  target.setHours(0, 0, 0, 0);
+  const week1Monday = getStartOfWeek(DATA.startDate);
+  if (target.getTime() < week1Monday.getTime()) return 0;
+  const diffDays = Math.floor((target.getTime() - week1Monday.getTime()) / 86400000);
+  const weekNum = Math.floor(diffDays / 7) + 1;
+  return weekNum > 45 ? 0 : weekNum;
 }
 
 function isWeekMatching(ruleStr, weekNum) {
   if (weekNum <= 0) return false;
   if (!ruleStr) return true;
-  const str = ruleStr.toLowerCase().trim();
+  const str = String(ruleStr).toLowerCase().trim();
   if (["все", "каждую", "*", ""].includes(str)) return true;
   if (["чет", "чёт", "четные", "чётные"].includes(str)) return weekNum % 2 === 0;
   if (["нечет", "нечёт", "нечетные", "нечётные"].includes(str)) return weekNum % 2 !== 0;
-  for (let part of str.split(",")) {
-    part = part.trim().replace(/нед\\.?/g, '').trim();
+
+  const parts = str.split(",");
+  for (let part of parts) {
+    part = part.trim().replace(/нед\\.?/g, "").trim();
     if (!part) continue;
     if (part.includes("-")) {
       const [s, e] = part.split("-").map(n => parseInt(n.trim(), 10));
       if (!isNaN(s) && !isNaN(e) && weekNum >= s && weekNum <= e) return true;
-    } else if (parseInt(part, 10) === weekNum) return true;
+    } else {
+      const num = parseInt(part, 10);
+      if (!isNaN(num) && num === weekNum) return true;
+    }
   }
   return false;
 }
 
-function timeToMinutes(t) {
-  if (!t) return 0;
-  const parts = t.split(":").map(Number);
-  return (parts[0] || 0) * 60 + (parts[1] || 0);
+function getDayStatus(dateObj) {
+  const key = toISODate(dateObj);
+  if (DATA.vacationStart && DATA.vacationEnd && key >= DATA.vacationStart && key <= DATA.vacationEnd) {
+    return "vacation";
+  }
+  if (DATA.sessionStart && DATA.sessionEnd && key >= DATA.sessionStart && key <= DATA.sessionEnd) {
+    return "session";
+  }
+  if (DATA.sessionEnd && key > DATA.sessionEnd) {
+    const endWeek = getAcademicWeek(new Date(DATA.sessionEnd + "T00:00:00"));
+    if (endWeek > 0 && endWeek < 45) return "after_session";
+  }
+  if (DATA.useHolidays !== false && DEFAULT_RU_HOLIDAYS.includes(key.slice(5))) {
+    return "holiday";
+  }
+  return "normal";
 }
 
-const bgColor = Color.dynamic(new Color("#ffffff", 0.85), new Color("#111827", 0.85));
-const titleColor = Color.dynamic(new Color("#0f172a"), new Color("#f8fafc"));
-const subColor = Color.dynamic(new Color("#64748b"), new Color("#94a3b8"));
-const accentBlue = Color.dynamic(new Color("#2563eb"), new Color("#3b82f6"));
-const badgeBg = Color.dynamic(new Color("#dbeafe", 0.8), new Color("#1d4ed8", 0.35));
-const badgeText = Color.dynamic(new Color("#1d4ed8"), new Color("#93c5fd"));
-const mutedBar = Color.dynamic(new Color("#cbd5e1"), new Color("#475569"));
+function timeToMinutes(t) {
+  if (!t) return -1;
+  const parts = t.split(":").map(Number);
+  return parts.length >= 2 ? parts[0] * 60 + parts[1] : -1;
+}
 
 const now = new Date();
+const isoDate = toISODate(now);
+const daysRu = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const monthsRu = ["янв", "фев", "мар", "апр", "май", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const dateLabel = daysRu[now.getDay()].toUpperCase() + ", " + now.getDate() + " " + monthsRu[now.getMonth()].toUpperCase();
+
+const status = getDayStatus(now);
 const weekNum = getAcademicWeek(now);
-const dayOfWeek = now.getDay() === 0 ? 7 : now.getDay();
-const nowMinutes = now.getHours() * 60 + now.getMinutes();
-
-const daysRus = ["Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота"];
-const monthsRus = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-const dateHeaderStr = (daysRus[now.getDay()] + ", " + now.getDate() + " " + monthsRus[now.getMonth()]).toUpperCase();
-
-const allLessons = decodeSchedule(SHARE_URL);
-const todayLessons = allLessons
-  .filter(l => l.day === dayOfWeek && isWeekMatching(l.weeks, weekNum))
-  .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
-
-const widget = new ListWidget();
-widget.backgroundColor = bgColor;
-widget.setPadding(12, 14, 12, 14);
-widget.url = SHARE_URL.split("#")[0];
+let weekLabel = weekNum > 0 ? weekNum + " неделя" : "Каникулы";
+if (status === "session") weekLabel = "Сессия";
+else if (status === "vacation" || status === "after_session") weekLabel = "Каникулы";
+else if (status === "holiday") weekLabel = "Праздник";
 
 const header = widget.addStack();
 header.layoutHorizontally();
 header.centerAlignContent();
-const dateLabel = header.addText(dateHeaderStr);
-dateLabel.font = Font.boldSystemFont(11);
-dateLabel.textColor = subColor;
+
+const dateTxt = header.addText(dateLabel);
+dateTxt.font = Font.boldSystemFont(11);
+dateTxt.textColor = subColor;
+
 header.addSpacer();
+
 const badge = header.addStack();
 badge.backgroundColor = badgeBg;
 badge.cornerRadius = 6;
 badge.setPadding(2, 7, 2, 7);
-const weekLabel = badge.addText(weekNum > 0 ? weekNum + " неделя" : "Каникулы");
-weekLabel.font = Font.boldSystemFont(10);
-weekLabel.textColor = badgeText;
+const badgeTxt = badge.addText(weekLabel);
+badgeTxt.font = Font.boldSystemFont(10.5);
+badgeTxt.textColor = badgeText;
 
-widget.addSpacer(8);
+widget.addSpacer(10);
 
-if (todayLessons.length === 0) {
+const ruDay = now.getDay() === 0 ? 7 : now.getDay();
+const dayExams = (DATA.exams || [])
+  .filter(ex => ex.date === isoDate)
+  .map(ex => ({ ...ex, isExam: true }));
+
+let dayLessons = [];
+if (status === "normal" && ruDay !== 7) {
+  dayLessons = (DATA.schedule || [])
+    .filter(l => l.day === ruDay && isWeekMatching(l.weeks, weekNum))
+    .map(l => ({ ...l, isExam: false }));
+}
+
+const allItems = [...dayExams, ...dayLessons].sort(
+  (a, b) => timeToMinutes(a.timeStart) - timeToMinutes(b.timeStart)
+);
+
+if (allItems.length === 0) {
   widget.addSpacer();
-  const empty = widget.addText("Сегодня пар нет");
-  empty.font = Font.semiboldSystemFont(15);
-  empty.textColor = subColor;
-  empty.centerAlignText();
+  const emptyText = status === "session" ? "Сегодня экзаменов нет 🎉" : "Сегодня пар нет 🎉";
+  const emptyTxt = widget.addText(emptyText);
+  emptyTxt.font = Font.semiboldSystemFont(14);
+  emptyTxt.textColor = subColor;
+  emptyTxt.centerAlignText();
   widget.addSpacer();
 } else {
-  const maxShow = 3;
-  const visibleLessons = todayLessons.slice(0, maxShow);
-  visibleLessons.forEach((l, idx) => {
-let nextHighlighted = false;
-  visibleLessons.forEach((l, idx) => {
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const visibleItems = allItems.slice(0, 3);
+  let nextHighlighted = false;
+
+  visibleItems.forEach((l, idx) => {
     const startMin = timeToMinutes(l.timeStart);
     const parsedEnd = timeToMinutes(l.timeEnd);
     const endMin = parsedEnd > 0 ? parsedEnd : (startMin + 90);
     const isPast = nowMinutes > endMin;
+
     let isCurrentOrNext = false;
     if (!isPast && !nextHighlighted) {
       isCurrentOrNext = true;
       nextHighlighted = true;
     }
+
     const itemRow = widget.addStack();
     itemRow.layoutHorizontally();
     itemRow.centerAlignContent();
+
     const bar = itemRow.addStack();
     bar.size = new Size(3.5, 34);
     bar.cornerRadius = 2;
-    bar.backgroundColor = isCurrentOrNext ? accentBlue : mutedBar;
+    if (l.isExam && !isPast) {
+      bar.backgroundColor = accentAmber;
+    } else {
+      bar.backgroundColor = isCurrentOrNext ? accentBlue : mutedBar;
+    }
+
     itemRow.addSpacer(9);
+
     const textCol = itemRow.addStack();
     textCol.layoutVertically();
     textCol.spacing = 4;
-    const subjText = textCol.addText(l.subject);
+
+    const titlePrefix = l.isExam ? "[" + (l.type || "Экзамен") + "] " : "";
+    const subjText = textCol.addText(titlePrefix + l.subject);
     subjText.font = Font.semiboldSystemFont(13.5);
     subjText.textColor = isPast ? subColor : titleColor;
     subjText.lineLimit = 1;
-    const timeStr = l.timeStart + (l.timeEnd ? "\\u2013" + l.timeEnd : "");
+
+    const timeStr = l.timeStart + (l.timeEnd ? "–" + l.timeEnd : "");
     const detailsParts = [timeStr];
     if (l.room) {
       const r = l.room.trim();
       detailsParts.push(/^ауд/i.test(r) ? r : "ауд. " + r);
     }
-    const detailsText = textCol.addText(detailsParts.join("  \\u2022  "));
-    detailsText.font = Font.mediumSystemFont(11.5);
-    detailsText.textColor = subColor;
-    detailsText.lineLimit = 1;
-    if (idx < visibleLessons.length - 1) widget.addSpacer(8);
- 
-  }
 
-    );
-  if (todayLessons.length > maxShow) {
-    widget.addSpacer(4);
-    const more = widget.addText("+ ещё " + (todayLessons.length - maxShow) + " пар(ы)");
-    more.font = Font.mediumSystemFont(10);
-    more.textColor = accentBlue;
-  }
+    const detailsText = textCol.addText(detailsParts.join("  •  "));
+    detailsText.font = Font.mediumSystemFont(11.5);
+    detailsText.textColor = (l.isExam && !isPast) ? accentAmber : subColor;
+    detailsText.lineLimit = 1;
+
+    if (idx < visibleItems.length - 1) {
+      widget.addSpacer(8);
+    }
+  });
 }
-widget.addSpacer();
-if (config.runsInWidget) Script.setWidget(widget);
-else widget.presentMedium();
+
+Script.setWidget(widget);
 Script.complete();`;
 
-    copyTextToClipboard(script);
+    copyTextToClipboard(widgetCode);
     showNotification("Код для Scriptable скопирован!");
 }
 
@@ -1357,7 +1555,7 @@ function packScheduleCompact(list) {
             idx = dict.length;
             dict.push(s);
         }
-        return idx.toString(36); // 0-9, a-z
+        return idx.toString(36);
     };
 
     const rows = list.map(item => [
@@ -1371,21 +1569,30 @@ function packScheduleCompact(list) {
         (!item.weeks || item.weeks === "все") ? "" : item.weeks
     ].join('~'));
 
-    return dict.join('|') + '\n' + rows.join(';');
+    const examRows = (exams || []).map(ex => [
+        ex.date,
+        ex.timeStart.replace(':', ''),
+        getIdx(ex.subject),
+        getIdx(ex.type),
+        getIdx(ex.room),
+        getIdx(ex.teacher)
+    ].join('~'));
+
+    const metaLine = `${appSettings.sessionStart || ''}|${appSettings.sessionEnd || ''}|${examRows.join(';')}`;
+    return dict.join('|') + '\n' + rows.join(';') + '\n' + metaLine;
 }
 
 function unpackScheduleCompact(str) {
-    const nl = str.indexOf('\n');
-    if (nl === -1) return [];
-    const dictRaw = str.slice(0, nl);
-    const rowsRaw = str.slice(nl + 1);
-    if (!rowsRaw) return [];
+    const lines = str.split('\n');
+    const dictRaw = lines[0] || "";
+    const rowsRaw = lines[1] || "";
+    const metaRaw = lines[2] || "";
 
     const dict = dictRaw ? dictRaw.split('|') : [];
-    const fromIdx = (code) => code === "" ? "" : (dict[parseInt(code, 36)] || "");
+    const fromIdx = (code) => (!code || code === "") ? "" : (dict[parseInt(code, 36)] || "");
     const fmtTime = (t) => t.length === 4 ? `${t.slice(0, 2)}:${t.slice(2)}` : t;
 
-    return rowsRaw.split(';').map((row, idx) => {
+    const parsedSchedule = rowsRaw ? rowsRaw.split(';').map((row, idx) => {
         const p = row.split('~');
         return {
             id: 'id_' + Date.now() + '_' + idx,
@@ -1398,7 +1605,38 @@ function unpackScheduleCompact(str) {
             teacher: fromIdx(p[6]),
             weeks: p[7] || "все"
         };
-    });
+    }) : [];
+
+    // Если в ссылке есть третья строка с сессией и экзаменами — распаковываем их
+    if (metaRaw) {
+        const [sStart, sEnd, examsRaw] = metaRaw.split('|');
+        appSettings.sessionStart = sStart || '';
+        appSettings.sessionEnd = sEnd || '';
+
+        const sStartInput = document.getElementById('settings-session-start');
+        const sEndInput = document.getElementById('settings-session-end');
+        if (sStartInput) sStartInput.value = appSettings.sessionStart;
+        if (sEndInput) sEndInput.value = appSettings.sessionEnd;
+
+        if (examsRaw) {
+            exams = examsRaw.split(';').map((row, idx) => {
+                const p = row.split('~');
+                return {
+                    id: 'ex_' + Date.now() + '_' + idx,
+                    date: p[0] || "",
+                    timeStart: fmtTime(p[1] || ""),
+                    subject: fromIdx(p[2]),
+                    type: fromIdx(p[3]) || "Экзамен",
+                    room: fromIdx(p[4]),
+                    teacher: fromIdx(p[5])
+                };
+            });
+        } else {
+            exams = [];
+        }
+    }
+
+    return parsedSchedule;
 }
 
 function decompressSchedule(arr) {
@@ -1553,9 +1791,27 @@ function initWidgetModeIfNeeded() {
     selectedCalendarDate = new Date();
 
     const weekNum = getAcademicWeek(selectedCalendarDate);
+    const sessionStatus = getDaySessionStatus(selectedCalendarDate);
     const dayOfWeek = getRussianDayOfWeek(selectedCalendarDate);
-    const lessons = getLessonsForDay(selectedCalendarDate);
+
+    // Объединяем экзамены/зачёты и обычные пары на сегодня
+    const dayExams = getExamsForDay(selectedCalendarDate).map(ex => ({
+        ...ex,
+        isExam: true,
+        timeEnd: ex.timeEnd || ''
+    }));
+    const dayLessons = getLessonsForDay(selectedCalendarDate).map(l => ({
+        ...l,
+        isExam: false
+    }));
+    const items = [...dayExams, ...dayLessons].sort((a, b) => a.timeStart.localeCompare(b.timeStart));
+
     const nowMinutes = selectedCalendarDate.getHours() * 60 + selectedCalendarDate.getMinutes();
+
+    let badgeText = weekNum > 0 ? weekNum + ' нед.' : 'Каникулы';
+    if (sessionStatus === 'session') badgeText = 'Сессия';
+    else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') badgeText = 'Каникулы';
+    else if (sessionStatus === 'holiday') badgeText = 'Праздник';
 
     const container = document.createElement('div');
     container.className = 'widget-container';
@@ -1566,16 +1822,14 @@ function initWidgetModeIfNeeded() {
         <span class="widget-date">
             ${dayFullNames[dayOfWeek]}, ${selectedCalendarDate.getDate()} ${monthNamesGenitive[selectedCalendarDate.getMonth()].slice(0, 3)}
         </span>
-        <span class="widget-week">
-            ${weekNum > 0 ? weekNum + ' нед.' : 'Каникулы'}
-        </span>
+        <span class="widget-week">${badgeText}</span>
     `;
     container.appendChild(header);
 
-    if (lessons.length === 0) {
+    if (items.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'widget-empty';
-        empty.textContent = 'Сегодня пар нет';
+        empty.textContent = sessionStatus === 'session' ? 'Сегодня экзаменов нет' : 'Сегодня пар нет';
         container.appendChild(empty);
     } else {
         const list = document.createElement('div');
@@ -1585,7 +1839,7 @@ function initWidgetModeIfNeeded() {
 
         let nextHighlighted = false;
 
-        lessons.forEach((l) => {
+        items.forEach((l) => {
             const [sh, sm] = l.timeStart.split(':').map(Number);
             const startMin = (sh || 0) * 60 + (sm || 0);
             const endMin = l.timeEnd
@@ -1594,6 +1848,7 @@ function initWidgetModeIfNeeded() {
 
             const isPast = nowMinutes > endMin;
             let indClass = 'future';
+            let indStyle = '';
 
             if (isPast) {
                 indClass = 'past';
@@ -1602,16 +1857,23 @@ function initWidgetModeIfNeeded() {
                 nextHighlighted = true;
             }
 
+            // Для экзамена/зачёта делаем янтарную полоску, если он ещё не прошёл
+            if (l.isExam && !isPast) {
+                indStyle = 'background: #f59e0b;';
+            }
+
             const roomClean = l.room ? (/^ауд/i.test(l.room.trim()) ? l.room.trim() : "ауд. " + l.room.trim()) : "";
+            const timeLabel = l.timeEnd ? `${l.timeStart}–${l.timeEnd}` : l.timeStart;
+            const titleLabel = l.isExam ? `[${l.type || 'Экзамен'}] ${l.subject}` : l.subject;
 
             const row = document.createElement('div');
             row.className = 'widget-lesson-row';
             row.innerHTML = `
-                <div class="widget-lesson-indicator ${indClass}"></div>
+                <div class="widget-lesson-indicator ${indClass}" style="${indStyle}"></div>
                 <div class="widget-lesson-info">
-                    <div class="widget-lesson-title" style="${isPast ? 'opacity: 0.55;' : ''}">${l.subject}</div>
+                    <div class="widget-lesson-title" style="${isPast ? 'opacity: 0.55;' : ''}">${titleLabel}</div>
                     <div class="widget-lesson-meta" style="${isPast ? 'opacity: 0.55;' : ''}">
-                        <span class="widget-lesson-time">${l.timeStart}–${l.timeEnd}</span>
+                        <span class="widget-lesson-time" style="${l.isExam && !isPast ? 'color: #fbbf24;' : ''}">${timeLabel}</span>
                         ${roomClean ? ` • ${roomClean}` : ''}
                     </div>
                 </div>
@@ -1625,7 +1887,67 @@ function initWidgetModeIfNeeded() {
     document.body.appendChild(container);
 }
 
+function openAddExamModal() {
+    document.getElementById('exam-form').reset();
+    document.getElementById('form-exam-id').value = "";
+    document.getElementById('form-exam-date').value = getDateKey(selectedCalendarDate);
+    document.getElementById('btn-delete-exam').classList.add('hidden');
+    document.getElementById('exam-modal').classList.remove('hidden');
+}
 
+function openEditExamForm(id) {
+    const ex = exams.find(x => x.id === id);
+    if (!ex) return;
+    document.getElementById('form-exam-id').value = ex.id;
+    document.getElementById('form-exam-date').value = ex.date;
+    document.getElementById('form-exam-time').value = ex.timeStart;
+    document.getElementById('form-exam-subject').value = ex.subject;
+    document.getElementById('form-exam-type').value = ex.type || "Экзамен";
+    document.getElementById('form-exam-room').value = ex.room || "";
+    document.getElementById('form-exam-teacher').value = ex.teacher || "";
+    document.getElementById('btn-delete-exam').classList.remove('hidden');
+    document.getElementById('exam-modal').classList.remove('hidden');
+}
+
+function closeExamModal() {
+    document.getElementById('exam-modal').classList.add('hidden');
+}
+
+function saveExam(e) {
+    e.preventDefault();
+    const id = document.getElementById('form-exam-id').value;
+    const newExam = {
+        id: id || 'ex_' + Date.now(),
+        date: document.getElementById('form-exam-date').value,
+        timeStart: document.getElementById('form-exam-time').value.trim(),
+        subject: document.getElementById('form-exam-subject').value.trim(),
+        type: document.getElementById('form-exam-type').value,
+        room: document.getElementById('form-exam-room').value.trim(),
+        teacher: document.getElementById('form-exam-teacher').value.trim()
+    };
+    if (id) {
+        const idx = exams.findIndex(x => x.id === id);
+        if (idx !== -1) exams[idx] = newExam;
+    } else {
+        exams.push(newExam);
+    }
+    saveProfiles();
+    closeExamModal();
+    if (!document.getElementById('manage-modal').classList.contains('hidden')) openManageModal();
+    renderAll();
+    showNotification("Экзамен сохранён");
+}
+
+function deleteCurrentExam() {
+    const id = document.getElementById('form-exam-id').value;
+    if (confirm("Удалить экзамен?")) {
+        exams = exams.filter(x => x.id !== id);
+        saveProfiles();
+        closeExamModal();
+        if (!document.getElementById('manage-modal').classList.contains('hidden')) openManageModal();
+        renderAll();
+    }
+}
 
 
 window.onload = initApp;

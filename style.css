@@ -1,7 +1,7 @@
 body {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-tap-highlight-color: transparent;
-    touch-action: pan-y;
+
     /*  только вертикальный скролл, запрещен двойной тап для зума */
     user-select: none;
     /*  случайное выделение текста при свайпах */
@@ -93,7 +93,7 @@ input[type="date"]::-webkit-date-and-time-value {
 /* Блокируем скролл страницы, когда открыто любое модальное окно */
 body:has(div[id$="-modal"]:not(.hidden)) {
     overflow: hidden !important;
-   touch-action: none;
+    touch-action: none;
 }
 
 /* Чтобы сама модалка внутри скроллилась плавно, а фон под ней — нет */
@@ -140,6 +140,9 @@ div[id$="-modal"] {
     position: relative;
     overflow: hidden;
     border-radius: 0.75rem;
+
+    touch-action: pan-y;
+
 }
 
 .lesson-swipe-bg {
@@ -221,13 +224,13 @@ div[id$="-modal"] {
 .lesson-swipe-wrapper.full-swipe .lesson-swipe-bg {
     background-color: #dc2626;
 }
+
 /* ==========================================
    СТИЛИ ДЛЯ РЕЖИМА ВИДЖЕТА (?widget=1)
    ========================================== */
-html,
+html:has(body.widget-mode),
 body.widget-mode {
-    background: transparent !important;
-    background-color: transparent !important;
+    background: #ffffff !important;
     padding: 0 !important;
     margin: 0 !important;
     overflow: hidden !important;
@@ -242,18 +245,14 @@ body.widget-mode {
     justify-content: flex-start;
     padding: 12px 14px !important;
     box-sizing: border-box;
-    color: #ffffff !important;
+    color: #0f172a !important;
 }
 
-/* Прозрачный контейнер без второй рамки и мутного слоя */
 body.widget-mode .widget-container {
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
     padding: 0;
-    color: #ffffff !important;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -267,8 +266,8 @@ body.widget-mode .widget-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 4px;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    padding-bottom: 5px;
+    border-bottom: 1px solid #e2e8f0;
 }
 
 body.widget-mode .widget-date {
@@ -276,18 +275,16 @@ body.widget-mode .widget-date {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.7px;
-    color: rgba(255, 255, 255, 0.85);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    color: #64748b;
 }
 
 body.widget-mode .widget-week {
     font-size: 10.5px;
     font-weight: 800;
-    background: #2563eb;
-    color: #ffffff;
+    background: #dbeafe;
+    color: #1d4ed8;
     padding: 2px 8px;
     border-radius: 6px;
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.45);
 }
 
 /* Элемент списка (пара) */
@@ -306,16 +303,15 @@ body.widget-mode .widget-lesson-indicator {
 }
 
 body.widget-mode .widget-lesson-indicator.active {
-    background: #3b82f6;
-    box-shadow: 0 0 10px rgba(59, 130, 246, 0.85);
+    background: #2563eb;
 }
 
 body.widget-mode .widget-lesson-indicator.past {
-    background: rgba(255, 255, 255, 0.22);
+    background: #cbd5e1;
 }
 
 body.widget-mode .widget-lesson-indicator.future {
-    background: rgba(255, 255, 255, 0.45);
+    background: #94a3b8;
 }
 
 body.widget-mode .widget-lesson-info {
@@ -326,24 +322,22 @@ body.widget-mode .widget-lesson-info {
 body.widget-mode .widget-lesson-title {
     font-size: 13.5px;
     font-weight: 700;
-    color: #ffffff;
+    color: #0f172a;
     line-height: 1.25;
     margin-bottom: 3px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
 
 body.widget-mode .widget-lesson-meta {
     font-size: 11px;
     font-weight: 500;
-    color: rgba(255, 255, 255, 0.8);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    color: #64748b;
 }
 
 body.widget-mode .widget-lesson-time {
-    color: #ffffff;
+    color: #334155;
     font-weight: 700;
 }
 
@@ -352,6 +346,56 @@ body.widget-mode .widget-empty {
     text-align: center;
     font-size: 13px;
     font-weight: 600;
-    color: rgba(255, 255, 255, 0.85);
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    color: #64748b;
+}
+
+/* Тёмная тема (если включена на телефоне) */
+@media (prefers-color-scheme: dark) {
+
+    html:has(body.widget-mode),
+    body.widget-mode {
+        background: #0f172a !important;
+        color: #f8fafc !important;
+    }
+
+    body.widget-mode .widget-header {
+        border-bottom-color: #1e293b;
+    }
+
+    body.widget-mode .widget-date {
+        color: #94a3b8;
+    }
+
+    body.widget-mode .widget-week {
+        background: rgba(37, 99, 235, 0.25);
+        color: #93c5fd;
+    }
+
+    body.widget-mode .widget-lesson-indicator.active {
+        background: #3b82f6;
+    }
+
+    body.widget-mode .widget-lesson-indicator.past {
+        background: #334155;
+    }
+
+    body.widget-mode .widget-lesson-indicator.future {
+        background: #475569;
+    }
+
+    body.widget-mode .widget-lesson-title {
+        color: #f8fafc;
+    }
+
+    body.widget-mode .widget-lesson-meta {
+        color: #94a3b8;
+    }
+
+    body.widget-mode .widget-lesson-time {
+        color: #cbd5e1;
+    }
+
+    body.widget-mode .widget-empty {
+        color: #94a3b8;
+    }
 }
