@@ -1248,38 +1248,47 @@ if (todayLessons.length === 0) {
   const maxShow = 3;
   const visibleLessons = todayLessons.slice(0, maxShow);
   visibleLessons.forEach((l, idx) => {
+let nextHighlighted = false;
+  visibleLessons.forEach((l, idx) => {
     const startMin = timeToMinutes(l.timeStart);
     const parsedEnd = timeToMinutes(l.timeEnd);
     const endMin = parsedEnd > 0 ? parsedEnd : (startMin + 90);
     const isPast = nowMinutes > endMin;
     let isCurrentOrNext = false;
-    if (!isPast) {
-      if (idx === 0) isCurrentOrNext = true;
-      else if (nowMinutes > timeToMinutes(visibleLessons[idx - 1].timeEnd)) isCurrentOrNext = true;
+    if (!isPast && !nextHighlighted) {
+      isCurrentOrNext = true;
+      nextHighlighted = true;
     }
     const itemRow = widget.addStack();
     itemRow.layoutHorizontally();
     itemRow.centerAlignContent();
     const bar = itemRow.addStack();
-    bar.size = new Size(3.5, 28);
+    bar.size = new Size(3.5, 34);
     bar.cornerRadius = 2;
     bar.backgroundColor = isCurrentOrNext ? accentBlue : mutedBar;
-    itemRow.addSpacer(8);
+    itemRow.addSpacer(9);
     const textCol = itemRow.addStack();
     textCol.layoutVertically();
+    textCol.spacing = 4;
     const subjText = textCol.addText(l.subject);
-    subjText.font = Font.semiboldSystemFont(13);
+    subjText.font = Font.semiboldSystemFont(13.5);
     subjText.textColor = isPast ? subColor : titleColor;
     subjText.lineLimit = 1;
     const timeStr = l.timeStart + (l.timeEnd ? "\\u2013" + l.timeEnd : "");
     const detailsParts = [timeStr];
-    if (l.room) detailsParts.push(l.room);
+    if (l.room) {
+      const r = l.room.trim();
+      detailsParts.push(/^ауд/i.test(r) ? r : "ауд. " + r);
+    }
     const detailsText = textCol.addText(detailsParts.join("  \\u2022  "));
-    detailsText.font = Font.mediumSystemFont(11);
+    detailsText.font = Font.mediumSystemFont(11.5);
     detailsText.textColor = subColor;
     detailsText.lineLimit = 1;
-    if (idx < visibleLessons.length - 1) widget.addSpacer(6);
-  });
+    if (idx < visibleLessons.length - 1) widget.addSpacer(8);
+ 
+  }
+
+    );
   if (todayLessons.length > maxShow) {
     widget.addSpacer(4);
     const more = widget.addText("+ ещё " + (todayLessons.length - maxShow) + " пар(ы)");
@@ -1534,16 +1543,13 @@ function renderAll() {
     renderFullTableView();
 }
 
-
 function initWidgetModeIfNeeded() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('widget') !== '1') return;
 
-    // Принудительно переключаем body в режим виджета
-    document.body.className = 'widget-mode dark'; // тёмный режим по умолчанию для стиля
+    document.body.className = 'widget-mode dark';
     document.body.innerHTML = '';
 
-    // Принудительно выбираем сегодняшний день
     selectedCalendarDate = new Date();
 
     const weekNum = getAcademicWeek(selectedCalendarDate);
@@ -1551,11 +1557,9 @@ function initWidgetModeIfNeeded() {
     const lessons = getLessonsForDay(selectedCalendarDate);
     const nowMinutes = selectedCalendarDate.getHours() * 60 + selectedCalendarDate.getMinutes();
 
-    // Создаем контейнер-карточку
     const container = document.createElement('div');
     container.className = 'widget-container';
 
-    // Шапка
     const header = document.createElement('div');
     header.className = 'widget-header';
     header.innerHTML = `
@@ -1575,19 +1579,30 @@ function initWidgetModeIfNeeded() {
         container.appendChild(empty);
     } else {
         const list = document.createElement('div');
-        list.className = 'space-y-1.5';
+        list.style.display = 'flex';
+        list.style.flexDirection = 'column';
+        list.style.gap = '6px';
 
-        lessons.forEach((l, idx) => {
+        let nextHighlighted = false;
+
+        lessons.forEach((l) => {
             const [sh, sm] = l.timeStart.split(':').map(Number);
             const startMin = (sh || 0) * 60 + (sm || 0);
-            const endMin = l.timeEnd ? l.timeEnd.split(':').map(Number).reduce((h, m) => h * 60 + m) : startMin + 90;
+            const endMin = l.timeEnd
+                ? l.timeEnd.split(':').map(Number).reduce((h, m) => h * 60 + m)
+                : startMin + 90;
 
             const isPast = nowMinutes > endMin;
-            const isCurrent = !isPast && (nowMinutes >= startMin - 10 && nowMinutes <= endMin);
-
             let indClass = 'future';
-            if (isCurrent) indClass = 'active';
-            else if (isPast) indClass = 'past';
+
+            if (isPast) {
+                indClass = 'past';
+            } else if (!nextHighlighted) {
+                indClass = 'active';
+                nextHighlighted = true;
+            }
+
+            const roomClean = l.room ? (/^ауд/i.test(l.room.trim()) ? l.room.trim() : "ауд. " + l.room.trim()) : "";
 
             const row = document.createElement('div');
             row.className = 'widget-lesson-row';
@@ -1597,7 +1612,7 @@ function initWidgetModeIfNeeded() {
                     <div class="widget-lesson-title" style="${isPast ? 'opacity: 0.55;' : ''}">${l.subject}</div>
                     <div class="widget-lesson-meta" style="${isPast ? 'opacity: 0.55;' : ''}">
                         <span class="widget-lesson-time">${l.timeStart}–${l.timeEnd}</span>
-                        ${l.room ? ` • ауд. ${l.room}` : ''}
+                        ${roomClean ? ` • ${roomClean}` : ''}
                     </div>
                 </div>
             `;
