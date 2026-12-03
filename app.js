@@ -1295,70 +1295,75 @@ function initWidgetModeIfNeeded() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('widget') !== '1') return;
 
-    // Автоматически включаем тёмную тему, если она стоит в системе телефона
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        document.documentElement.classList.add('dark');
-    }
-
-    // Принудительно выбираем сегодняшний день
-    selectedCalendarDate = new Date();
-    renderAll();
-
-    // Принудительно выбираем сегодняшний день
-    selectedCalendarDate = new Date();
-    renderAll();
-
-    // Прячем всё лишнее, оставляем только блок с парами на сегодня
+    // Принудительно переключаем body в режим виджета
+    document.body.className = 'widget-mode dark'; // тёмный режим по умолчанию для стиля
     document.body.innerHTML = '';
-    document.body.className = 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-3 select-none';
+
+    // Принудительно выбираем сегодняшний день
+    selectedCalendarDate = new Date();
 
     const weekNum = getAcademicWeek(selectedCalendarDate);
     const dayOfWeek = getRussianDayOfWeek(selectedCalendarDate);
     const lessons = getLessonsForDay(selectedCalendarDate);
     const nowMinutes = selectedCalendarDate.getHours() * 60 + selectedCalendarDate.getMinutes();
 
+    // Создаем контейнер-карточку
+    const container = document.createElement('div');
+    container.className = 'widget-container';
+
+    // Шапка
     const header = document.createElement('div');
-    header.className = 'flex items-center justify-between mb-2';
+    header.className = 'widget-header';
     header.innerHTML = `
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-            ${dayFullNames[dayOfWeek]}, ${selectedCalendarDate.getDate()} ${monthNamesGenitive[selectedCalendarDate.getMonth()]}
+        <span class="widget-date">
+            ${dayFullNames[dayOfWeek]}, ${selectedCalendarDate.getDate()} ${monthNamesGenitive[selectedCalendarDate.getMonth()].slice(0, 3)}
         </span>
-        <span class="text-[10px] font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-md">
-            ${weekNum > 0 ? weekNum + ' неделя' : 'Каникулы'}
+        <span class="widget-week">
+            ${weekNum > 0 ? weekNum + ' нед.' : 'Каникулы'}
         </span>
     `;
-    document.body.appendChild(header);
+    container.appendChild(header);
 
     if (lessons.length === 0) {
-        document.body.innerHTML += `<div class="py-6 text-center text-sm font-semibold text-slate-400">Сегодня пар нет</div>`;
-        return;
+        const empty = document.createElement('div');
+        empty.className = 'widget-empty';
+        empty.textContent = 'Сегодня пар нет';
+        container.appendChild(empty);
+    } else {
+        const list = document.createElement('div');
+        list.className = 'space-y-1.5';
+
+        lessons.forEach((l, idx) => {
+            const [sh, sm] = l.timeStart.split(':').map(Number);
+            const startMin = (sh || 0) * 60 + (sm || 0);
+            const endMin = l.timeEnd ? l.timeEnd.split(':').map(Number).reduce((h, m) => h * 60 + m) : startMin + 90;
+
+            const isPast = nowMinutes > endMin;
+            const isCurrent = !isPast && (nowMinutes >= startMin - 10 && nowMinutes <= endMin);
+
+            let indClass = 'future';
+            if (isCurrent) indClass = 'active';
+            else if (isPast) indClass = 'past';
+
+            const row = document.createElement('div');
+            row.className = 'widget-lesson-row';
+            row.innerHTML = `
+                <div class="widget-lesson-indicator ${indClass}"></div>
+                <div class="widget-lesson-info">
+                    <div class="widget-lesson-title" style="${isPast ? 'opacity: 0.55;' : ''}">${l.subject}</div>
+                    <div class="widget-lesson-meta" style="${isPast ? 'opacity: 0.55;' : ''}">
+                        <span class="widget-lesson-time">${l.timeStart}–${l.timeEnd}</span>
+                        ${l.room ? ` • ауд. ${l.room}` : ''}
+                    </div>
+                </div>
+            `;
+            list.appendChild(row);
+        });
+
+        container.appendChild(list);
     }
 
-    const list = document.createElement('div');
-    list.className = 'space-y-2';
-
-    lessons.forEach((l, idx) => {
-        const [sh, sm] = l.timeStart.split(':').map(Number);
-        const startMin = (sh || 0) * 60 + (sm || 0);
-        const endMin = l.timeEnd ? l.timeEnd.split(':').map(Number).reduce((h, m) => h * 60 + m) : startMin + 90;
-        const isPast = nowMinutes > endMin;
-        const isCurrent = !isPast && (idx === 0 || nowMinutes > endMin - 90);
-
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2.5';
-        row.innerHTML = `
-            <div class="w-1 h-8 rounded-full ${isCurrent ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'}"></div>
-            <div class="flex-1 min-w-0">
-                <div class="text-xs font-bold truncate ${isPast ? 'text-slate-400' : 'text-slate-800 dark:text-slate-100'}">${l.subject}</div>
-                <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                    ${l.timeStart}${l.timeEnd ? '–' + l.timeEnd : ''} ${l.room ? ' • ' + l.room : ''}
-                </div>
-            </div>
-        `;
-        list.appendChild(row);
-    });
-
-    document.body.appendChild(list);
+    document.body.appendChild(container);
 }
 
 
