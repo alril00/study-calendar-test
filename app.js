@@ -351,6 +351,13 @@ function loadSchedule() {
         if (startInput) startInput.value = appSettings.startDate;
     }
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const isWidgetMode = urlParams.get('widget') === '1';
+    const widgetStart = urlParams.get('start');
+    if (isWidgetMode && widgetStart) {
+        appSettings.startDate = widgetStart;
+    }
+
     const hash = window.location.hash;
     if (hash.startsWith('#data=')) {
         const rawData = hash.substring(6);
@@ -362,33 +369,40 @@ function loadSchedule() {
             console.error("Ошибка импорта расписания:", e);
         }
 
-        window.history.replaceState(null, null, window.location.pathname + window.location.search);
+        if (!isWidgetMode) {
+            window.history.replaceState(null, null, window.location.pathname + window.location.search);
+        }
 
         if (parsedData && Array.isArray(parsedData)) {
-            const asNew = confirm(
-                "Найдено расписание по ссылке!\n\n" +
-                "• Нажмите «ОК», чтобы сохранить как НОВУЮ группу (текущее расписание останется нетронутым).\n" +
-                "• Нажмите «Отмена», чтобы заменить текущее расписание («" + active.name + "»)."
-            );
-
-            if (asNew) {
-                const groupName = prompt("Введите название для новой группы:", "Новая группа") || `Группа ${profiles.length + 1}`;
-                const newProf = {
-                    id: 'prof_' + Date.now(),
-                    name: groupName.trim(),
-                    schedule: parsedData,
-                    startDate: appSettings.startDate
-                };
-                profiles.push(newProf);
-                activeProfileId = newProf.id;
-                schedule = newProf.schedule;
-            } else {
+            if (isWidgetMode) {
                 active.schedule = parsedData;
                 schedule = parsedData;
+            } else {
+                const asNew = confirm(
+                    "Найдено расписание по ссылке!\n\n" +
+                    "• Нажмите «ОК», чтобы сохранить как НОВУЮ группу (текущее расписание останется нетронутым).\n" +
+                    "• Нажмите «Отмена», чтобы заменить текущее расписание («" + active.name + "»)."
+                );
+
+                if (asNew) {
+                    const groupName = prompt("Введите название для новой группы:", "Новая группа") || `Группа ${profiles.length + 1}`;
+                    const newProf = {
+                        id: 'prof_' + Date.now(),
+                        name: groupName.trim(),
+                        schedule: parsedData,
+                        startDate: appSettings.startDate
+                    };
+                    profiles.push(newProf);
+                    activeProfileId = newProf.id;
+                    schedule = newProf.schedule;
+                } else {
+                    active.schedule = parsedData;
+                    schedule = parsedData;
+                }
             }
             saveProfiles();
-            showNotification("Расписание загружено!");
-        } else {
+            if (!isWidgetMode) showNotification("Расписание загружено!");
+        } else if (!isWidgetMode) {
             alert("Ошибка: не удалось распознать расписание из ссылки.");
         }
     }
@@ -1019,6 +1033,25 @@ function openShareModal() {
 }
 function closeShareModal() { document.getElementById('share-modal').classList.add('hidden'); }
 
+function openWidgetModal() {
+    document.getElementById('widget-modal').classList.remove('hidden');
+}
+
+function closeWidgetModal() {
+    document.getElementById('widget-modal').classList.add('hidden');
+}
+
+function copyWidgetLink() {
+    const shareUrl = generateShareUrl();
+    const hashPart = shareUrl.includes('#') ? shareUrl.slice(shareUrl.indexOf('#')) : '';
+    const baseUrl = window.location.origin + window.location.pathname;
+    const startParam = appSettings.startDate ? `&start=${encodeURIComponent(appSettings.startDate)}` : '';
+    const widgetUrl = `${baseUrl}?widget=1${startParam}${hashPart}`;
+
+    copyTextToClipboard(widgetUrl);
+    showNotification("Ссылка для виджета скопирована!");
+}
+
 // ==========================================
 // 7. СИСТЕМА КОПИРОВАНИЯ (FALLBACK)
 // ==========================================
@@ -1261,6 +1294,15 @@ function renderAll() {
 function initWidgetModeIfNeeded() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('widget') !== '1') return;
+
+    // Автоматически включаем тёмную тему, если она стоит в системе телефона
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.classList.add('dark');
+    }
+
+    // Принудительно выбираем сегодняшний день
+    selectedCalendarDate = new Date();
+    renderAll();
 
     // Принудительно выбираем сегодняшний день
     selectedCalendarDate = new Date();

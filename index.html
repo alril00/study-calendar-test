@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="manifest" href="manifest.json">
 
-   <link rel="icon" href="icon/favicon.ico" sizes="any">
+    <link rel="icon" href="icon/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="192x192" href="icon/icon-192.png">
     <link rel="icon" type="image/png" sizes="512x512" href="icon/icon-512.png">
     <link rel="apple-touch-icon" href="icon/apple-touch-icon.png">
@@ -446,6 +446,22 @@
                         </svg>
                     </button>
 
+                    <!-- Виджет на рабочий стол -->
+                    <button onclick="closeSettingsModal(); openWidgetModal();"
+                        class="w-full flex items-center justify-between bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700/80 p-3 rounded-xl border border-slate-200 dark:border-slate-700 transition">
+                        <div class="flex items-center gap-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                            <svg class="w-5 h-5 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M4 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1H5a1 1 0 01-1-1v-4zM14 15a1 1 0 011-1h4a1 1 0 011 1v4a1 1 0 01-1 1h-4a1 1 0 01-1-1v-4z" />
+                            </svg>
+                            Виджет на рабочий стол Android
+                        </div>
+                        <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
+
                     <!-- Важно: резервная копия -->
                     <div
                         class="bg-amber-50/90 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-800/40 rounded-xl p-3 flex items-start gap-2.5">
@@ -641,6 +657,51 @@
                     class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow-md shadow-blue-500/20 transition">
                     Понятно, круто!
                 </button>
+            </div>
+        </div>
+
+        <!-- Модалка: Виджет на рабочий стол -->
+        <div id="widget-modal"
+            class="fixed inset-0 bg-black/50 dark:bg-black/70 backdrop-blur-sm z-50 hidden flex items-end sm:items-center justify-center p-0 sm:p-4">
+            <div
+                class="bg-white dark:bg-slate-900 w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto transition-colors">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-base font-bold text-slate-800 dark:text-white">Виджет на Android</h3>
+                    <button onclick="closeWidgetModal()"
+                        class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+
+                <p class="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
+                    Нажмите кнопку ниже — скопируется готовая ссылка с вашим текущим расписанием и датой начала
+                    семестра. Если позже поменяете расписание или дату семестра, просто скопируйте ссылку заново.
+                </p>
+
+                <button onclick="copyWidgetLink()"
+                    class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-sm transition mb-4">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                    </svg>
+                    Скопировать ссылку для виджета
+                </button>
+
+                <div
+                    class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3.5 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                    <div class="font-bold text-slate-800 dark:text-slate-100">Как добавить на экран Android:</div>
+                    <ol class="list-decimal list-inside space-y-1.5 leading-relaxed">
+                        <li>Установите бесплатное приложение <b>Web Widget</b> (или <b>Glimpse</b> / <b>Hermit</b>) из
+                            Google Play.</li>
+                        <li>Зажмите пустое место на рабочем столе → <b>Виджеты</b> → перетащите веб-виджет на экран.
+                        </li>
+                        <li>Вставьте скопированную ссылку в поле URL и включите автообновление (например, раз в час).
+                        </li>
+                    </ol>
+                </div>
             </div>
         </div>
 
