@@ -104,7 +104,6 @@ input[type="time"] {
 /* Блокируем скролл страницы, когда открыто любое модальное окно */
 body:has(div[id$="-modal"]:not(.hidden)) {
     overflow: hidden !important;
-    touch-action: none;
 }
 
 /* Чтобы сама модалка внутри скроллилась плавно, а фон под ней — нет */
@@ -239,13 +238,12 @@ div[id$="-modal"] {
 .lesson-swipe-wrapper.full-swipe .lesson-swipe-bg {
     background-color: #dc2626;
 }
-
 /* ==========================================
    СТИЛИ ДЛЯ РЕЖИМА ВИДЖЕТА (?widget=1)
    ========================================== */
 html:has(body.widget-mode),
 body.widget-mode {
-    background: #ffffff !important;
+    background: #f1f5f9 !important; /* Серовато-голубоватый (slate-100) */
     padding: 0 !important;
     margin: 0 !important;
     overflow: hidden !important;
@@ -282,7 +280,7 @@ body.widget-mode .widget-header {
     align-items: center;
     justify-content: space-between;
     padding-bottom: 5px;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid #cbd5e1;
 }
 
 body.widget-mode .widget-date {
@@ -290,7 +288,7 @@ body.widget-mode .widget-date {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.7px;
-    color: #64748b;
+    color: #475569;
 }
 
 body.widget-mode .widget-week {
@@ -348,11 +346,11 @@ body.widget-mode .widget-lesson-title {
 body.widget-mode .widget-lesson-meta {
     font-size: 11px;
     font-weight: 500;
-    color: #64748b;
+    color: #475569;
 }
 
 body.widget-mode .widget-lesson-time {
-    color: #334155;
+    color: #1e293b;
     font-weight: 700;
 }
 
@@ -364,22 +362,16 @@ body.widget-mode .widget-empty {
     color: #64748b;
 }
 
-div[id$="-modal"]>div {
-    touch-action: pan-y;
-    -webkit-overflow-scrolling: touch;
-}
-
 /* Тёмная тема (если включена на телефоне) */
 @media (prefers-color-scheme: dark) {
-
     html:has(body.widget-mode),
     body.widget-mode {
-        background: #0f172a !important;
+        background: #1e293b !important; /* Тёмный серо-голубой (slate-800) */
         color: #f8fafc !important;
     }
 
     body.widget-mode .widget-header {
-        border-bottom-color: #1e293b;
+        border-bottom-color: #334155;
     }
 
     body.widget-mode .widget-date {
@@ -387,7 +379,7 @@ div[id$="-modal"]>div {
     }
 
     body.widget-mode .widget-week {
-        background: rgba(37, 99, 235, 0.25);
+        background: rgba(37, 99, 235, 0.28);
         color: #93c5fd;
     }
 
@@ -396,11 +388,11 @@ div[id$="-modal"]>div {
     }
 
     body.widget-mode .widget-lesson-indicator.past {
-        background: #334155;
+        background: #475569;
     }
 
     body.widget-mode .widget-lesson-indicator.future {
-        background: #475569;
+        background: #64748b;
     }
 
     body.widget-mode .widget-lesson-title {
@@ -412,19 +404,10 @@ div[id$="-modal"]>div {
     }
 
     body.widget-mode .widget-lesson-time {
-        color: #cbd5e1;
+        color: #e2e8f0;
     }
 
     body.widget-mode .widget-empty {
         color: #94a3b8;
     }
 }
-
-.dark .dark\:bg-amber-950\/40 {
-    background-color: rgb(30 41 59 / var(--tw-bg-opacity, 1)) !important;
-}
-
-.dark .dark\:border-amber-700\/70 {
-    border-color: rgb(183 92 22 / 70%) !important;
-}
-

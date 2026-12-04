@@ -7,9 +7,98 @@ const APP_VERSION = "1.6";
 let activeProfileId = null;
 let schedule = []; // Ссылка на массив пар активного профиля
 let skippedLessons = []; // Формат: ["YYYY-MM-DD_lessonId"]
+let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
+
+
+function loadForcedStudyDays() {
+    const saved = localStorage.getItem("study_calendar_forced_days_v1");
+    if (saved) {
+        try { forcedStudyDays = JSON.parse(saved); } catch (e) { forcedStudyDays = []; }
+    }
+}
+
+function saveForcedStudyDays() {
+    localStorage.setItem("study_calendar_forced_days_v1", JSON.stringify(forcedStudyDays));
+}
 
 function getActiveProfile() {
     return profiles.find(p => p.id === activeProfileId) || profiles[0];
+}
+
+function applyProfileData(profile) {
+    if (!profile) return;
+    activeProfileId = profile.id;
+    schedule = profile.schedule || [];
+    exams = profile.exams || [];
+
+    if (profile.startDate) appSettings.startDate = profile.startDate;
+    appSettings.sessionStart = profile.sessionStart || '';
+    appSettings.sessionEnd = profile.sessionEnd || '';
+    appSettings.vacationStart = profile.vacationStart || '';
+    appSettings.vacationEnd = profile.vacationEnd || '';
+
+    syncSettingsInputs();
+}
+
+function switchProfile(id) {
+    saveProfiles();
+    const target = profiles.find(p => p.id === id);
+    if (!target) return;
+
+    applyProfileData(target);
+    saveProfiles();
+    renderProfileUI();
+    updateHeader();
+    renderAll();
+    showNotification(`Переключено: ${target.name}`);
+}
+
+function createNewProfilePrompt(initialSchedule = [], defaultName = "", initialExams = []) {
+    const name = prompt("Введите название группы или профиля:", defaultName || `Группа ${profiles.length + 1}`);
+    if (!name || !name.trim()) return;
+
+    saveProfiles();
+    const newProfile = {
+        id: 'prof_' + Date.now(),
+        name: name.trim(),
+        schedule: initialSchedule,
+        exams: initialExams,
+        startDate: appSettings.startDate,
+        sessionStart: '',
+        sessionEnd: '',
+        vacationStart: '',
+        vacationEnd: ''
+    };
+    profiles.push(newProfile);
+    applyProfileData(newProfile);
+
+    saveProfiles();
+    renderProfileUI();
+    updateHeader();
+    renderAll();
+    showNotification(`Создано расписание «${newProfile.name}»`);
+
+    if (!document.getElementById('manage-modal').classList.contains('hidden')) {
+        openManageModal();
+    }
+}
+
+function deleteCurrentProfile() {
+    if (profiles.length <= 1) return;
+    const active = getActiveProfile();
+    if (!confirm(`Удалить расписание «${active.name}» вместе с парами и экзаменами?`)) return;
+
+    profiles = profiles.filter(p => p.id !== active.id);
+    applyProfileData(profiles[0]);
+
+    saveProfiles();
+    renderProfileUI();
+    updateHeader();
+    renderAll();
+    showNotification("Профиль удалён");
+    if (!document.getElementById('manage-modal').classList.contains('hidden')) {
+        openManageModal();
+    }
 }
 
 function saveProfiles() {
@@ -64,51 +153,51 @@ function renderProfileUI() {
     }
 }
 
-function switchProfile(id) {
-    saveProfiles();
-    const target = profiles.find(p => p.id === id);
-    if (!target) return;
+// function switchProfile(id) {
+//     saveProfiles();
+//     const target = profiles.find(p => p.id === id);
+//     if (!target) return;
 
-    activeProfileId = target.id;
-    schedule = target.schedule || [];
-    if (target.startDate) {
-        appSettings.startDate = target.startDate;
-        const startInput = document.getElementById('settings-start-date');
-        if (startInput) startInput.value = appSettings.startDate;
-    }
+//     activeProfileId = target.id;
+//     schedule = target.schedule || [];
+//     if (target.startDate) {
+//         appSettings.startDate = target.startDate;
+//         const startInput = document.getElementById('settings-start-date');
+//         if (startInput) startInput.value = appSettings.startDate;
+//     }
 
-    saveProfiles();
-    renderProfileUI();
-    updateHeader();
-    renderAll();
-    showNotification(`Переключено: ${target.name}`);
-}
+//     saveProfiles();
+//     renderProfileUI();
+//     updateHeader();
+//     renderAll();
+//     showNotification(`Переключено: ${target.name}`);
+// }
 
-function createNewProfilePrompt(initialSchedule = [], defaultName = "") {
-    const name = prompt("Введите название группы или профиля:", defaultName || `Группа ${profiles.length + 1}`);
-    if (!name || !name.trim()) return;
+// function createNewProfilePrompt(initialSchedule = [], defaultName = "") {
+//     const name = prompt("Введите название группы или профиля:", defaultName || `Группа ${profiles.length + 1}`);
+//     if (!name || !name.trim()) return;
 
-    saveProfiles();
-    const newProfile = {
-        id: 'prof_' + Date.now(),
-        name: name.trim(),
-        schedule: initialSchedule,
-        startDate: appSettings.startDate
-    };
-    profiles.push(newProfile);
-    activeProfileId = newProfile.id;
-    schedule = newProfile.schedule;
+//     saveProfiles();
+//     const newProfile = {
+//         id: 'prof_' + Date.now(),
+//         name: name.trim(),
+//         schedule: initialSchedule,
+//         startDate: appSettings.startDate
+//     };
+//     profiles.push(newProfile);
+//     activeProfileId = newProfile.id;
+//     schedule = newProfile.schedule;
 
-    saveProfiles();
-    renderProfileUI();
-    updateHeader();
-    renderAll();
-    showNotification(`Создано расписание «${newProfile.name}»`);
+//     saveProfiles();
+//     renderProfileUI();
+//     updateHeader();
+//     renderAll();
+//     showNotification(`Создано расписание «${newProfile.name}»`);
 
-    if (!document.getElementById('manage-modal').classList.contains('hidden')) {
-        openManageModal();
-    }
-}
+//     if (!document.getElementById('manage-modal').classList.contains('hidden')) {
+//         openManageModal();
+//     }
+// }
 
 function renameCurrentProfile(newName) {
     const trimmed = newName.trim();
@@ -121,30 +210,30 @@ function renameCurrentProfile(newName) {
     showNotification("Название обновлено");
 }
 
-function deleteCurrentProfile() {
-    if (profiles.length <= 1) return;
-    const active = getActiveProfile();
-    if (!confirm(`Удалить расписание «${active.name}» вместе с парами?`)) return;
+// function deleteCurrentProfile() {
+//     if (profiles.length <= 1) return;
+//     const active = getActiveProfile();
+//     if (!confirm(`Удалить расписание «${active.name}» вместе с парами?`)) return;
 
-    profiles = profiles.filter(p => p.id !== active.id);
-    const next = profiles[0];
-    activeProfileId = next.id;
-    schedule = next.schedule || [];
-    if (next.startDate) {
-        appSettings.startDate = next.startDate;
-        const startInput = document.getElementById('settings-start-date');
-        if (startInput) startInput.value = appSettings.startDate;
-    }
+//     profiles = profiles.filter(p => p.id !== active.id);
+//     const next = profiles[0];
+//     activeProfileId = next.id;
+//     schedule = next.schedule || [];
+//     if (next.startDate) {
+//         appSettings.startDate = next.startDate;
+//         const startInput = document.getElementById('settings-start-date');
+//         if (startInput) startInput.value = appSettings.startDate;
+//     }
 
-    saveProfiles();
-    renderProfileUI();
-    updateHeader();
-    renderAll();
-    showNotification("Профиль удалён");
-    if (!document.getElementById('manage-modal').classList.contains('hidden')) {
-        openManageModal();
-    }
-}
+//     saveProfiles();
+//     renderProfileUI();
+//     updateHeader();
+//     renderAll();
+//     showNotification("Профиль удалён");
+//     if (!document.getElementById('manage-modal').classList.contains('hidden')) {
+//         openManageModal();
+//     }
+// }
 
 function getDateKey(dateObj) {
     const y = dateObj.getFullYear();
@@ -200,14 +289,14 @@ function getLessonNote(dateObj, lessonId) {
 }
 
 function openNoteModal(lessonId) {
-    const lesson = schedule.find(x => x.id === lessonId);
-    if (!lesson) return;
+    const item = schedule.find(x => x.id === lessonId) || (exams || []).find(x => x.id === lessonId);
+    if (!item) return;
 
     const currentNote = getLessonNote(selectedCalendarDate, lessonId);
     const dayOfWeek = getRussianDayOfWeek(selectedCalendarDate);
 
     document.getElementById('note-lesson-id').value = lessonId;
-    document.getElementById('note-modal-subject').textContent = lesson.subject;
+    document.getElementById('note-modal-subject').textContent = item.subject;
     document.getElementById('note-modal-date').textContent = `${dayFullNames[dayOfWeek]}, ${selectedCalendarDate.getDate()} ${monthNamesGenitive[selectedCalendarDate.getMonth()]}`;
     document.getElementById('note-textarea').value = currentNote;
 
@@ -327,6 +416,7 @@ function initApp() {
     loadSchedule();
     loadSkippedLessons();
     loadLessonNotes();
+    loadForcedStudyDays();
     applyTheme();
     updateHeader();
     populateWeekSelect();
@@ -336,34 +426,6 @@ function initApp() {
     checkAppUpdates();
 }
 
-// function loadSettings() {
-//     const saved = localStorage.getItem("study_calendar_settings_v2");
-//     if (saved) {
-//         try {
-//             appSettings = { ...appSettings, ...JSON.parse(saved) };
-//         } catch (e) { }
-//     }
-
-//     // Если дата старта не задана, ставим 1 сентября текущего (или прошлого) уч. года
-//     if (!appSettings.startDate) {
-//         const y = todayDate.getMonth() < 7 ? todayDate.getFullYear() - 1 : todayDate.getFullYear();
-//         appSettings.startDate = `${y}-09-01`;
-//     }
-//     document.getElementById('settings-start-date').value = appSettings.startDate;
-//     document.getElementById('theme-toggle').checked = appSettings.theme === 'dark';
-// }
-
-// function saveSettings() {
-//     appSettings.startDate = document.getElementById('settings-start-date').value || appSettings.startDate;
-//     appSettings.theme = document.getElementById('theme-toggle').checked ? 'dark' : 'light';
-//     localStorage.setItem("study_calendar_settings_v2", JSON.stringify(appSettings));
-//     appSettings.sessionStart = document.getElementById('settings-session-start')?.value || '';
-//     appSettings.sessionEnd = document.getElementById('settings-session-end')?.value || '';
-//     saveProfiles();
-//     applyTheme();
-//     updateHeader();
-//     renderAll();
-// }
 
 function toggleTheme() {
     saveSettings();
@@ -410,19 +472,21 @@ function loadSchedule() {
 
     const active = getActiveProfile();
     activeProfileId = active.id;
-    schedule = active.schedule || [];
-    if (active.startDate) {
-        exams = active.exams || [];
-        if (active.sessionStart !== undefined) appSettings.sessionStart = active.sessionStart;
-        if (active.sessionEnd !== undefined) appSettings.sessionEnd = active.sessionEnd;
-        if (active.vacationStart !== undefined) appSettings.vacationStart = active.vacationStart;
-        if (active.vacationEnd !== undefined) appSettings.vacationEnd = active.vacationEnd;
-        syncSettingsInputs();
+    // schedule = active.schedule || [];
+    // if (active.startDate) {
+    //     exams = active.exams || [];
+    //     if (active.sessionStart !== undefined) appSettings.sessionStart = active.sessionStart;
+    //     if (active.sessionEnd !== undefined) appSettings.sessionEnd = active.sessionEnd;
+    //     if (active.vacationStart !== undefined) appSettings.vacationStart = active.vacationStart;
+    //     if (active.vacationEnd !== undefined) appSettings.vacationEnd = active.vacationEnd;
+    //     syncSettingsInputs();
 
-        appSettings.startDate = active.startDate;
-        const startInput = document.getElementById('settings-start-date');
-        if (startInput) startInput.value = appSettings.startDate;
-    }
+    //     appSettings.startDate = active.startDate;
+    //     const startInput = document.getElementById('settings-start-date');
+    //     if (startInput) startInput.value = appSettings.startDate;
+    // }
+
+    applyProfileData(active);
 
     const urlParams = new URLSearchParams(window.location.search);
     const isWidgetMode = urlParams.get('widget') === '1';
@@ -446,10 +510,12 @@ function loadSchedule() {
             window.history.replaceState(null, null, window.location.pathname + window.location.search);
         }
 
-        if (parsedData && Array.isArray(parsedData)) {
+        if (parsedData && Array.isArray(parsedData.schedule)) {
             if (isWidgetMode) {
-                active.schedule = parsedData;
-                schedule = parsedData;
+                active.schedule = parsedData.schedule;
+                active.exams = parsedData.exams || [];
+                schedule = active.schedule;
+                exams = active.exams;
             } else {
                 const asNew = confirm(
                     "Найдено расписание по ссылке!\n\n" +
@@ -462,15 +528,22 @@ function loadSchedule() {
                     const newProf = {
                         id: 'prof_' + Date.now(),
                         name: groupName.trim(),
-                        schedule: parsedData,
-                        startDate: appSettings.startDate
+                        schedule: parsedData.schedule,
+                        exams: parsedData.exams || [],
+                        startDate: appSettings.startDate,
+                        sessionStart: parsedData.sessionStart || '',
+                        sessionEnd: parsedData.sessionEnd || '',
+                        vacationStart: '',
+                        vacationEnd: ''
                     };
                     profiles.push(newProf);
-                    activeProfileId = newProf.id;
-                    schedule = newProf.schedule;
+                    applyProfileData(newProf);
                 } else {
-                    active.schedule = parsedData;
-                    schedule = parsedData;
+                    active.schedule = parsedData.schedule;
+                    active.exams = parsedData.exams || [];
+                    if (parsedData.sessionStart) active.sessionStart = parsedData.sessionStart;
+                    if (parsedData.sessionEnd) active.sessionEnd = parsedData.sessionEnd;
+                    applyProfileData(active);
                 }
             }
             saveProfiles();
@@ -559,8 +632,6 @@ function isDefaultHoliday(dateObj) {
     const mmdd = key.slice(5); // 'MM-DD'
     return DEFAULT_RU_HOLIDAYS.includes(mmdd);
 }
-
-let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
 
 function getDaySessionStatus(dateObj) {
     const key = getDateKey(dateObj);
@@ -696,26 +767,6 @@ function onDateClick(dateObj) {
     renderSelectedDay();
 }
 
-// function getLessonsForDay(date, includeSkipped = false) {
-//     const status = getDaySessionStatus(date);
-//     // Во время сессии и после окончания сессии (до 45-й недели) обычные пары не показываем
-//     if (status === 'session' || status === 'after_session') {
-//         return [];
-//     }
-
-//     const dayOfWeek = getRussianDayOfWeek(date);
-//     if (dayOfWeek === 7) return [];
-//     const weekNum = getAcademicWeek(date);
-//     const datePrefix = getDateKey(date) + "_";
-
-//     return schedule
-//         .filter(item => {
-//             if (item.day !== dayOfWeek || !isWeekMatching(item.weeks, weekNum)) return false;
-//             if (!includeSkipped && skippedLessons.includes(datePrefix + item.id)) return false;
-//             return true;
-//         })
-//         .sort((a, b) => a.timeStart.localeCompare(b.timeStart));
-// }
 
 function renderCalendar() {
     const grid = document.getElementById('calendar-grid');
@@ -833,15 +884,16 @@ function renderSelectedDay() {
     // 1. Сначала выводим экзамены и консультации на этот день (только просмотр)
     dayExams.forEach(ex => {
         const examCard = document.createElement('div');
-        examCard.className = 'p-3 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/40 flex flex-col gap-1 shadow-sm mb-2';
+        examCard.className = 'p-3 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/40 flex flex-col gap-1 shadow-sm mb-2 group cursor-pointer hover:border-amber-400 dark:hover:border-amber-600 transition';
         examCard.innerHTML = createExamCardHTML(ex);
+        examCard.onclick = () => openNoteModal(ex.id);
         listEl.appendChild(examCard);
     });
 
 
     if (visibleLessons.length === 0 && dayExams.length === 0) {
         let emptyText = 'Нет занятий';
-        if (sessionStatus === 'session') emptyText = 'Нет кзаменов';
+        if (sessionStatus === 'session') emptyText = 'Нет экзаменов';
         else if (sessionStatus === 'vacation' || sessionStatus === 'after_session') emptyText = 'Каникулы';
         else if (sessionStatus === 'holiday') emptyText = 'Праздничный выходной';
 
@@ -1019,7 +1071,11 @@ function renderSelectedDay() {
     if (sessionStatus === 'holiday') {
         const forceBtn = document.createElement('button');
         forceBtn.onclick = () => {
-            forcedStudyDays.push(getDateKey(selectedCalendarDate));
+            const key = getDateKey(selectedCalendarDate);
+            if (!forcedStudyDays.includes(key)) {
+                forcedStudyDays.push(key);
+                saveForcedStudyDays();
+            }
             renderAll();
         };
         forceBtn.className = 'w-full mt-2 py-2 text-xs font-semibold text-slate-500 dark:text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100/70 dark:bg-slate-800/60 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 transition';
@@ -1220,8 +1276,15 @@ function deleteCurrentLesson() {
         renderAll();
     }
 }
+
 function clearAllSchedule() {
-    if (confirm("Удалить ВСЕ пары?")) { schedule = []; saveSchedule(); openManageModal(); renderAll(); }
+    if (confirm("Удалить ВСЕ пары и экзамены в этом профиле?")) {
+        schedule = [];
+        exams = [];
+        saveSchedule();
+        openManageModal();
+        renderAll();
+    }
 }
 
 function openSettingsModal() { document.getElementById('settings-modal').classList.remove('hidden'); }
@@ -1632,19 +1695,17 @@ function unpackScheduleCompact(str) {
         };
     }) : [];
 
-    // Если в ссылке есть третья строка с сессией и экзаменами — распаковываем их
+    let parsedExams = [];
+    let sessionStart = '';
+    let sessionEnd = '';
+
     if (metaRaw) {
         const [sStart, sEnd, examsRaw] = metaRaw.split('|');
-        appSettings.sessionStart = sStart || '';
-        appSettings.sessionEnd = sEnd || '';
-
-        const sStartInput = document.getElementById('settings-session-start');
-        const sEndInput = document.getElementById('settings-session-end');
-        if (sStartInput) sStartInput.value = appSettings.sessionStart;
-        if (sEndInput) sEndInput.value = appSettings.sessionEnd;
+        sessionStart = sStart || '';
+        sessionEnd = sEnd || '';
 
         if (examsRaw) {
-            exams = examsRaw.split(';').map((row, idx) => {
+            parsedExams = examsRaw.split(';').map((row, idx) => {
                 const p = row.split('~');
                 return {
                     id: 'ex_' + Date.now() + '_' + idx,
@@ -1656,12 +1717,21 @@ function unpackScheduleCompact(str) {
                     teacher: fromIdx(p[5])
                 };
             });
-        } else {
-            exams = [];
         }
     }
 
-    return parsedSchedule;
+    return { schedule: parsedSchedule, exams: parsedExams, sessionStart, sessionEnd };
+}
+
+function normalizeImportedPayload(rawResult) {
+    if (Array.isArray(rawResult)) {
+        const list = Array.isArray(rawResult[0]) ? decompressSchedule(rawResult) : rawResult;
+        return { schedule: list, exams: [], sessionStart: '', sessionEnd: '' };
+    }
+    if (rawResult && Array.isArray(rawResult.schedule)) {
+        return rawResult;
+    }
+    return null;
 }
 
 function decompressSchedule(arr) {
@@ -1702,37 +1772,35 @@ function parseSharePayload(raw) {
     if (clean.includes('#data=')) {
         clean = clean.split('#data=')[1];
     }
+    clean = clean.replace(/^c%3A/i, 'c:').replace(/^c0%3A/i, 'c0:').replace(/^z%3A/i, 'z:');
 
     // 1. Новый сверхкомпактный формат с LZ-сжатием (c:...)
     if (clean.startsWith('c:') && window.LZString) {
         const decompressed = LZString.decompressFromEncodedURIComponent(clean.slice(2));
-        if (decompressed) return unpackScheduleCompact(decompressed);
+        if (decompressed) return normalizeImportedPayload(unpackScheduleCompact(decompressed));
     }
 
     // 2. Новый сверхкомпактный формат без LZ (c0:...)
     if (clean.startsWith('c0:')) {
         const decoded = atou(decodeURIComponent(clean.slice(3)));
-        return unpackScheduleCompact(decoded);
+        return normalizeImportedPayload(unpackScheduleCompact(decoded));
     }
 
     // 3. Промежуточный LZ формат (z:...)
     if (clean.startsWith('z:') && window.LZString) {
         const decompressed = LZString.decompressFromEncodedURIComponent(clean.slice(2));
         if (decompressed) {
-            const json = JSON.parse(decompressed);
-            return Array.isArray(json) && Array.isArray(json[0]) ? decompressSchedule(json) : json;
+            return normalizeImportedPayload(JSON.parse(decompressed));
         }
     }
 
     // 4. Старый Base64 формат
     try {
         const decoded = atou(decodeURIComponent(clean));
-        const json = JSON.parse(decoded);
-        return Array.isArray(json) && Array.isArray(json[0]) ? decompressSchedule(json) : json;
+        return normalizeImportedPayload(JSON.parse(decoded));
     } catch (e1) {
         // 5. Обычный JSON
-        const json = JSON.parse(clean);
-        return Array.isArray(json) && Array.isArray(json[0]) ? decompressSchedule(json) : json;
+        return normalizeImportedPayload(JSON.parse(clean));
     }
 }
 
@@ -1747,7 +1815,7 @@ function importFromJsonInput() {
         console.error("Ошибка парсинга:", e);
     }
 
-    if (Array.isArray(parsed)) {
+    if (parsed && Array.isArray(parsed.schedule)) {
         if (schedule.length > 0) {
             const replace = confirm(
                 `В расписании «${getActiveProfile().name}» уже есть пары (${schedule.length} шт.).\n\n` +
@@ -1756,16 +1824,32 @@ function importFromJsonInput() {
             );
 
             if (replace) {
-                schedule = parsed;
+                schedule = parsed.schedule;
+                exams = parsed.exams || [];
+                if (parsed.sessionStart) appSettings.sessionStart = parsed.sessionStart;
+                if (parsed.sessionEnd) appSettings.sessionEnd = parsed.sessionEnd;
+                syncSettingsInputs();
             } else {
-                const withNewIds = parsed.map((item, idx) => ({
+                const withNewIds = parsed.schedule.map((item, idx) => ({
                     ...item,
                     id: 'id_' + Date.now() + '_' + idx
                 }));
                 schedule = [...schedule, ...withNewIds];
+
+                if (parsed.exams && parsed.exams.length > 0) {
+                    const examsWithNewIds = parsed.exams.map((ex, idx) => ({
+                        ...ex,
+                        id: 'ex_' + Date.now() + '_' + idx
+                    }));
+                    exams = [...exams, ...examsWithNewIds];
+                }
             }
         } else {
-            schedule = parsed;
+            schedule = parsed.schedule;
+            exams = parsed.exams || [];
+            if (parsed.sessionStart) appSettings.sessionStart = parsed.sessionStart;
+            if (parsed.sessionEnd) appSettings.sessionEnd = parsed.sessionEnd;
+            syncSettingsInputs();
         }
 
         saveSchedule();
@@ -1810,7 +1894,7 @@ function initWidgetModeIfNeeded() {
     const params = new URLSearchParams(window.location.search);
     if (params.get('widget') !== '1') return;
 
-    document.body.className = 'widget-mode dark';
+    document.body.className = 'widget-mode';
     document.body.innerHTML = '';
 
     selectedCalendarDate = new Date();
@@ -1937,7 +2021,9 @@ function openAddExamModal() {
 
     document.getElementById('exam-modal').classList.remove('hidden');
 }
+
 function createExamCardHTML(ex) {
+    const noteText = getLessonNote(selectedCalendarDate, ex.id);
     return `
         <div class="flex items-center justify-between gap-2">
             <span class="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-900/60 px-2 py-0.5 rounded-md">
@@ -1948,10 +2034,25 @@ function createExamCardHTML(ex) {
             </span>
         </div>
         <div class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug mt-0.5">${ex.subject}</div>
-        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-            ${ex.room ? `<span class="text-amber-700 dark:text-amber-400 font-semibold">• ${ex.room}</span>` : ''}
-            ${ex.teacher ? `<span>• ${ex.teacher}</span>` : ''}
+        <div class="flex items-end justify-between gap-2 mt-1">
+            <div class="flex flex-col items-start gap-y-1 text-xs text-slate-600 dark:text-slate-400 min-w-0">
+                ${ex.room ? `<span class="text-amber-700 dark:text-amber-400 font-semibold">• ${ex.room}</span>` : ''}
+                ${ex.teacher ? `<span>• ${ex.teacher}</span>` : ''}
+            </div>
+            <span title="${noteText ? 'Редактировать заметку' : 'Добавить заметку'}"
+                class="shrink-0 p-1 rounded-lg transition-colors ${noteText
+            ? 'text-amber-600 dark:text-amber-400 bg-amber-500/15'
+            : 'text-amber-700/50 dark:text-amber-400/50 group-hover:text-amber-600 dark:group-hover:text-amber-400 group-hover:bg-amber-500/10'}">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                </svg>
+            </span>
         </div>
+        ${noteText ? `
+            <div class="mt-2 pt-2 border-t border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200">
+                <span class="leading-snug whitespace-pre-line break-words">${noteText}</span>
+            </div>
+        ` : ''}
     `;
 }
 
