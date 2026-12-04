@@ -21,11 +21,19 @@
     <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {}
-            }
+        window.tailwind = { config: { darkMode: 'class', theme: { extend: {} } } };
+        if (new URLSearchParams(location.search).get('widget') === '1') {
+            document.documentElement.classList.add('widget-mode');
+        } else {
+            ['https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js', 'https://cdn.tailwindcss.com'].forEach(function (src) {
+                var s = document.createElement('script');
+                s.src = src;
+                document.head.appendChild(s);
+            });
+            var font = document.createElement('link');
+            font.rel = 'stylesheet';
+            font.href = 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap';
+            document.head.appendChild(font);
         }
     </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -742,9 +750,11 @@
                     </button>
                 </div>
 
-                <ul class="space-y-3 text-xs text-slate-600 dark:text-slate-300 my-4"> <li class="flex items-start gap-2.5">
+                <ul class="space-y-3 text-xs text-slate-600 dark:text-slate-300 my-4">
+                    <li class="flex items-start gap-2.5">
                         <span class="text-blue-500 font-bold text-sm leading-none mt-0.5">•</span>
-                        <span><b>Виджеты iOS и Android:</b> наконец добавлены автономные виджеты с инструкциями для создания!
+                        <span><b>Виджеты iOS и Android:</b> наконец добавлены автономные виджеты с инструкциями для
+                            создания!
                         </span>
                     </li>
                     <li class="flex items-start gap-2.5">
@@ -752,7 +762,7 @@
                         <span><b>Экзамены и зачёты:</b> добавляйте даты экзаменов и зачётов в редакторе
                             расписания — они выделяются в календаре и отображаются в виджетах.</span>
                     </li>
-                   
+
                     <li class="flex items-start gap-2.5">
                         <span class="text-blue-500 font-bold text-sm leading-none mt-0.5">•</span>
                         <span><b>Сессия и каникулы:</b> в настройках теперь можно указать даты сессии и каникул.</span>
@@ -837,8 +847,14 @@
     <script src="app.js"></script>
     <script>
         if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('./sw.js')
-                .catch((err) => console.log('SW error:', err));
+            if (new URLSearchParams(location.search).get('widget') === '1') {
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    regs.forEach(function (r) { r.unregister(); });
+                });
+            } else {
+                navigator.serviceWorker.register('./sw.js')
+                    .catch((err) => console.log('SW error:', err));
+            }
         }
     </script>
 </body>

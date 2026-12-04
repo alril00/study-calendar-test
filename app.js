@@ -9,6 +9,12 @@ let schedule = []; // Ссылка на массив пар активного �
 let skippedLessons = []; // Формат: ["YYYY-MM-DD_lessonId"]
 let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
 
+function safeGetStorage(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+function safeSetStorage(key, val) {
+    try { localStorage.setItem(key, val); } catch (e) { }
+}
 
 function loadForcedStudyDays() {
     const saved = localStorage.getItem("study_calendar_forced_days_v1");
@@ -153,51 +159,6 @@ function renderProfileUI() {
     }
 }
 
-// function switchProfile(id) {
-//     saveProfiles();
-//     const target = profiles.find(p => p.id === id);
-//     if (!target) return;
-
-//     activeProfileId = target.id;
-//     schedule = target.schedule || [];
-//     if (target.startDate) {
-//         appSettings.startDate = target.startDate;
-//         const startInput = document.getElementById('settings-start-date');
-//         if (startInput) startInput.value = appSettings.startDate;
-//     }
-
-//     saveProfiles();
-//     renderProfileUI();
-//     updateHeader();
-//     renderAll();
-//     showNotification(`Переключено: ${target.name}`);
-// }
-
-// function createNewProfilePrompt(initialSchedule = [], defaultName = "") {
-//     const name = prompt("Введите название группы или профиля:", defaultName || `Группа ${profiles.length + 1}`);
-//     if (!name || !name.trim()) return;
-
-//     saveProfiles();
-//     const newProfile = {
-//         id: 'prof_' + Date.now(),
-//         name: name.trim(),
-//         schedule: initialSchedule,
-//         startDate: appSettings.startDate
-//     };
-//     profiles.push(newProfile);
-//     activeProfileId = newProfile.id;
-//     schedule = newProfile.schedule;
-
-//     saveProfiles();
-//     renderProfileUI();
-//     updateHeader();
-//     renderAll();
-//     showNotification(`Создано расписание «${newProfile.name}»`);
-
-//     if (!document.getElementById('manage-modal').classList.contains('hidden')) {
-//         openManageModal();
-//     }
-// }
 
 function renameCurrentProfile(newName) {
     const trimmed = newName.trim();
@@ -210,30 +171,6 @@ function renameCurrentProfile(newName) {
     showNotification("Название обновлено");
 }
 
-// function deleteCurrentProfile() {
-//     if (profiles.length <= 1) return;
-//     const active = getActiveProfile();
-//     if (!confirm(`Удалить расписание «${active.name}» вместе с парами?`)) return;
-
-//     profiles = profiles.filter(p => p.id !== active.id);
-//     const next = profiles[0];
-//     activeProfileId = next.id;
-//     schedule = next.schedule || [];
-//     if (next.startDate) {
-//         appSettings.startDate = next.startDate;
-//         const startInput = document.getElementById('settings-start-date');
-//         if (startInput) startInput.value = appSettings.startDate;
-//     }
-
-//     saveProfiles();
-//     renderProfileUI();
-//     updateHeader();
-//     renderAll();
-//     showNotification("Профиль удалён");
-//     if (!document.getElementById('manage-modal').classList.contains('hidden')) {
-//         openManageModal();
-//     }
-// }
 
 function getDateKey(dateObj) {
     const y = dateObj.getFullYear();
@@ -415,14 +352,15 @@ function initApp() {
     loadSettings();
     loadSchedule();
     loadSkippedLessons();
-    loadLessonNotes();
     loadForcedStudyDays();
+    if (initWidgetModeIfNeeded()) return;
+
+    loadLessonNotes();
     applyTheme();
     updateHeader();
     populateWeekSelect();
     renderAll();
     initCalendarSwipe();
-    initWidgetModeIfNeeded();
     checkAppUpdates();
 }
 
@@ -1766,6 +1704,54 @@ function generateShareUrl() {
         return `${baseUrl}#data=${encodeURIComponent(JSON.stringify(schedule))}`;
     }
 }
+const _lzKeyStrUriSafe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+-$";
+function lzDecompressUri(input) {
+    if (window.LZString) return LZString.decompressFromEncodedURIComponent(input);
+    if (input == null) return "";
+    if (input === "") return null;
+    input = input.replace(/ /g, "+");
+    const getBaseValue = (ch) => _lzKeyStrUriSafe.indexOf(ch);
+    const length = input.length, resetValue = 32, dictionary = [0, 1, 2];
+    let next, enlargeIn = 4, dictSize = 4, numBits = 3, entry = "", result = [], w, bits, resb, maxpower, power, c;
+    const data = { val: getBaseValue(input.charAt(0)), position: resetValue, index: 1 };
+
+    const readBits = (n) => {
+        bits = 0; maxpower = Math.pow(2, n); power = 1;
+        while (power !== maxpower) {
+            resb = data.val & data.position;
+            data.position >>= 1;
+            if (data.position === 0) {
+                data.position = resetValue;
+                data.val = getBaseValue(input.charAt(data.index++));
+            }
+            bits |= (resb > 0 ? 1 : 0) * power;
+            power <<= 1;
+        }
+        return bits;
+    };
+
+    next = readBits(2);
+    if (next === 0) c = String.fromCharCode(readBits(8));
+    else if (next === 1) c = String.fromCharCode(readBits(16));
+    else if (next === 2) return "";
+    dictionary[3] = c; w = c; result.push(c);
+
+    while (true) {
+        if (data.index > length) return "";
+        c = readBits(numBits);
+        if (c === 0) { dictionary[dictSize++] = String.fromCharCode(readBits(8)); c = dictSize - 1; enlargeIn--; }
+        else if (c === 1) { dictionary[dictSize++] = String.fromCharCode(readBits(16)); c = dictSize - 1; enlargeIn--; }
+        else if (c === 2) return result.join("");
+        if (enlargeIn === 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+        if (dictionary[c]) entry = dictionary[c];
+        else if (c === dictSize) entry = w + w.charAt(0);
+        else return null;
+        result.push(entry);
+        dictionary[dictSize++] = w + entry.charAt(0);
+        enlargeIn--; w = entry;
+        if (enlargeIn === 0) { enlargeIn = Math.pow(2, numBits); numBits++; }
+    }
+}
 
 function parseSharePayload(raw) {
     let clean = raw.trim();
@@ -1775,8 +1761,8 @@ function parseSharePayload(raw) {
     clean = clean.replace(/^c%3A/i, 'c:').replace(/^c0%3A/i, 'c0:').replace(/^z%3A/i, 'z:');
 
     // 1. Новый сверхкомпактный формат с LZ-сжатием (c:...)
-    if (clean.startsWith('c:') && window.LZString) {
-        const decompressed = LZString.decompressFromEncodedURIComponent(clean.slice(2));
+    if (clean.startsWith('c:')) {
+        const decompressed = lzDecompressUri(clean.slice(2));
         if (decompressed) return normalizeImportedPayload(unpackScheduleCompact(decompressed));
     }
 
@@ -1892,7 +1878,10 @@ function renderAll() {
 
 function initWidgetModeIfNeeded() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('widget') !== '1') return;
+    if (params.get('widget') !== '1') return false; // ← здесь false
+
+
+
 
     document.body.className = 'widget-mode';
     document.body.innerHTML = '';
@@ -1994,6 +1983,7 @@ function initWidgetModeIfNeeded() {
     }
 
     document.body.appendChild(container);
+    return true; // ← а здесь true
 }
 
 function resetExamFormFields() {
@@ -2120,5 +2110,8 @@ function deleteCurrentExam() {
     }
 }
 
-
-window.onload = initApp;
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initApp);
+} else {
+    initApp();
+}
