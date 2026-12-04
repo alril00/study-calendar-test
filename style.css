@@ -238,12 +238,14 @@ div[id$="-modal"] {
 .lesson-swipe-wrapper.full-swipe .lesson-swipe-bg {
     background-color: #dc2626;
 }
+
 /* ==========================================
    СТИЛИ ДЛЯ РЕЖИМА ВИДЖЕТА (?widget=1)
    ========================================== */
 html:has(body.widget-mode),
 body.widget-mode {
-    background: #f1f5f9 !important; /* Серовато-голубоватый (slate-100) */
+    background: rgb(2 6 23) !important;
+    /* #020617 — фон как в приложении */
     padding: 0 !important;
     margin: 0 !important;
     overflow: hidden !important;
@@ -256,9 +258,10 @@ body.widget-mode {
     display: flex;
     flex-direction: column;
     justify-content: flex-start;
-    padding: 12px 14px !important;
+    padding: 16px 18px !important;
+    /* Увеличенные отступы от краёв */
     box-sizing: border-box;
-    color: #0f172a !important;
+    color: #f8fafc !important;
 }
 
 body.widget-mode .widget-container {
@@ -268,7 +271,7 @@ body.widget-mode .widget-container {
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
     height: 100%;
     box-sizing: border-box;
@@ -279,8 +282,10 @@ body.widget-mode .widget-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding-bottom: 5px;
-    border-bottom: 1px solid #cbd5e1;
+    padding-bottom: 6px;
+    padding-right: 34px;
+    /* Запас под кнопку обновления ↻ AnyWidget в углу */
+    border-bottom: 1px solid #1e293b;
 }
 
 body.widget-mode .widget-date {
@@ -288,14 +293,14 @@ body.widget-mode .widget-date {
     font-weight: 800;
     text-transform: uppercase;
     letter-spacing: 0.7px;
-    color: #475569;
+    color: #94a3b8;
 }
 
 body.widget-mode .widget-week {
     font-size: 10.5px;
     font-weight: 800;
-    background: #dbeafe;
-    color: #1d4ed8;
+    background: rgba(37, 99, 235, 0.25);
+    color: #93c5fd;
     padding: 2px 8px;
     border-radius: 6px;
 }
@@ -316,15 +321,15 @@ body.widget-mode .widget-lesson-indicator {
 }
 
 body.widget-mode .widget-lesson-indicator.active {
-    background: #2563eb;
+    background: #3b82f6;
 }
 
 body.widget-mode .widget-lesson-indicator.past {
-    background: #cbd5e1;
+    background: #334155;
 }
 
 body.widget-mode .widget-lesson-indicator.future {
-    background: #94a3b8;
+    background: #475569;
 }
 
 body.widget-mode .widget-lesson-info {
@@ -335,7 +340,7 @@ body.widget-mode .widget-lesson-info {
 body.widget-mode .widget-lesson-title {
     font-size: 13.5px;
     font-weight: 700;
-    color: #0f172a;
+    color: #f8fafc;
     line-height: 1.25;
     margin-bottom: 3px;
     overflow: hidden;
@@ -346,11 +351,11 @@ body.widget-mode .widget-lesson-title {
 body.widget-mode .widget-lesson-meta {
     font-size: 11px;
     font-weight: 500;
-    color: #475569;
+    color: #94a3b8;
 }
 
 body.widget-mode .widget-lesson-time {
-    color: #1e293b;
+    color: #e2e8f0;
     font-weight: 700;
 }
 
@@ -360,54 +365,4 @@ body.widget-mode .widget-empty {
     font-size: 13px;
     font-weight: 600;
     color: #64748b;
-}
-
-/* Тёмная тема (если включена на телефоне) */
-@media (prefers-color-scheme: dark) {
-    html:has(body.widget-mode),
-    body.widget-mode {
-        background: #1e293b !important; /* Тёмный серо-голубой (slate-800) */
-        color: #f8fafc !important;
-    }
-
-    body.widget-mode .widget-header {
-        border-bottom-color: #334155;
-    }
-
-    body.widget-mode .widget-date {
-        color: #94a3b8;
-    }
-
-    body.widget-mode .widget-week {
-        background: rgba(37, 99, 235, 0.28);
-        color: #93c5fd;
-    }
-
-    body.widget-mode .widget-lesson-indicator.active {
-        background: #3b82f6;
-    }
-
-    body.widget-mode .widget-lesson-indicator.past {
-        background: #475569;
-    }
-
-    body.widget-mode .widget-lesson-indicator.future {
-        background: #64748b;
-    }
-
-    body.widget-mode .widget-lesson-title {
-        color: #f8fafc;
-    }
-
-    body.widget-mode .widget-lesson-meta {
-        color: #94a3b8;
-    }
-
-    body.widget-mode .widget-lesson-time {
-        color: #e2e8f0;
-    }
-
-    body.widget-mode .widget-empty {
-        color: #94a3b8;
-    }
 }
