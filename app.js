@@ -1881,10 +1881,11 @@ function renderAll() {
 }
 
 function initWidgetModeIfNeeded() {
-    // const params = new URLSearchParams(window.location.search);
-    if (!isWidgetUrl()) return false; // ← здесь false
+    if (!isWidgetUrl()) return false;
     document.documentElement.classList.add('widget-mode');
     document.body.className = 'widget-mode';
+    document.documentElement.style.cssText = 'background: #020617 !important; margin: 0; padding: 0;';
+    document.body.style.cssText = 'background: #020617 !important; color: #f8fafc !important; margin: 0 !important; padding: 16px 18px !important; box-sizing: border-box; min-height: 100vh;';
     document.body.innerHTML = '';
 
     selectedCalendarDate = new Date();
