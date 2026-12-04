@@ -26,14 +26,18 @@ self.addEventListener('activate', (e) => {
 });
 
 // Перехват запросов
-self.addEventListener('fetch', (e) => {
-    e.respondWith(
-        fetch(e.request)
-            .then((res) => {
-                const copy = res.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy));
-                return res;
+self.addEventListener('fetch', (event) => {
+    if (event.request.method !== 'GET') return;
+
+    event.respondWith(
+        fetch(event.request)
+            .then((response) => {
+                if (response && response.ok) {
+                    const copy = response.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                }
+                return response;
             })
-            .catch(() => caches.match(e.request))
+            .catch(() => caches.match(event.request).then((cached) => cached || Response.error()))
     );
 });
