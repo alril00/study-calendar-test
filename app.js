@@ -3,7 +3,7 @@
 // ==========================================
 let profiles = []; // [{ id, name, schedule: [], startDate: 'YYYY-MM-DD' }]
 let exams = []; // [{ id, date: 'YYYY-MM-DD', timeStart: '09:00', subject, type, room, teacher }]
-const APP_VERSION = "1.5";
+const APP_VERSION = "1.6";
 let activeProfileId = null;
 let schedule = []; // Ссылка на массив пар активного профиля
 let skippedLessons = []; // Формат: ["YYYY-MM-DD_lessonId"]
@@ -830,26 +830,11 @@ function renderSelectedDay() {
     openedSwipeCard = null;
     listEl.innerHTML = '';
 
-    // 1. Сначала выводим экзамены и консультации на этот день
+    // 1. Сначала выводим экзамены и консультации на этот день (только просмотр)
     dayExams.forEach(ex => {
         const examCard = document.createElement('div');
-        examCard.className = 'p-3 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/40 flex flex-col gap-1 shadow-sm cursor-pointer mb-2 transition hover:border-amber-400';
-        examCard.onclick = () => openEditExamForm(ex.id);
-        examCard.innerHTML = `
-            <div class="flex items-center justify-between gap-2">
-                <span class="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-900/60 px-2 py-0.5 rounded-md">
-                    ${ex.timeStart}
-                </span>
-                <span class="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-white/80 dark:bg-slate-900 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-full">
-                    ${ex.type || 'Экзамен'}
-                </span>
-            </div>
-            <div class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug mt-0.5">${ex.subject}</div>
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                ${ex.room ? `<span class="text-amber-700 dark:text-amber-400 font-semibold">• ${ex.room}</span>` : ''}
-                ${ex.teacher ? `<span>• ${ex.teacher}</span>` : ''}
-            </div>
-        `;
+        examCard.className = 'p-3 rounded-xl border border-amber-300 dark:border-amber-700/70 bg-amber-50/90 dark:bg-amber-950/40 flex flex-col gap-1 shadow-sm mb-2';
+        examCard.innerHTML = createExamCardHTML(ex);
         listEl.appendChild(examCard);
     });
 
@@ -1114,7 +1099,7 @@ function openManageModal() {
     renderProfileUI();
     const list = document.getElementById('manage-lessons-list');
 
-    if (schedule.length === 0) {
+    if (schedule.length === 0 && (!exams || exams.length === 0)) {
         list.innerHTML = `
             <div class="py-8 px-4 text-center bg-slate-50/70 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700 space-y-3">
                 <p class="text-xs font-medium text-slate-500 dark:text-slate-400">В этом расписании пока ничего нет</p>
@@ -1129,6 +1114,33 @@ function openManageModal() {
         `;
     } else {
         list.innerHTML = '';
+
+        // 1. Экзамены и зачёты (оранжевая подсветка)
+        if (exams && exams.length > 0) {
+            [...exams]
+                .sort((a, b) => (a.date + ' ' + a.timeStart).localeCompare(b.date + ' ' + b.timeStart))
+                .forEach(ex => {
+                    const item = document.createElement('div');
+                    item.className = 'p-3 bg-amber-50/90 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/70 rounded-xl flex items-center justify-between text-xs';
+                    item.innerHTML = `
+                        <div class="flex-1 pr-2 min-w-0">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="text-[10px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-900/60 px-1.5 py-0.5 rounded">
+                                    ${ex.type || 'Экзамен'}
+                                </span>
+                                <span class="font-mono text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                    ${ex.date} • ${ex.timeStart}
+                                </span>
+                            </div>
+                            <div class="font-semibold text-slate-900 dark:text-slate-100 truncate">${ex.subject}</div>
+                        </div>
+                        <button onclick="openEditExamModal('${ex.id}')" class="shrink-0 px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 rounded-lg font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition exams-orange">Изм.</button>
+                    `;
+                    list.appendChild(item);
+                });
+        }
+
+        // 2. Обычные пары
         [...schedule].sort((a, b) => a.day !== b.day ? a.day - b.day : a.timeStart.localeCompare(b.timeStart)).forEach(l => {
             const item = document.createElement('div');
             item.className = 'p-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl flex items-center justify-between text-xs';
@@ -1136,7 +1148,7 @@ function openManageModal() {
                 <div class="flex-1 pr-2">
                     <div class="font-semibold text-slate-800 dark:text-slate-200">${dayNamesShort[l.day - 1]} • ${l.timeStart} • ${l.subject}</div>
                 </div>
-                <button onclick="openEditLessonForm('${l.id}')" class="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg font-semibold text-blue-600 dark:text-blue-400">Изм.</button>
+                <button onclick="openEditLessonForm('${l.id}')" class="px-2.5 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded-lg font-semibold text-blue-600 dark:text-blue-400 ">Изм.</button>
             `;
             list.appendChild(item);
         });
@@ -1904,31 +1916,71 @@ function resetExamFormFields() {
     const form = document.getElementById('exam-form');
     if (form) form.reset();
 
-    document.getElementById('form-exam-id').value = '';
-    document.getElementById('form-exam-date').value = '';
-    document.getElementById('form-exam-time').value = '';
-    document.getElementById('form-exam-subject').value = '';
-    document.getElementById('form-exam-type').value = 'Экзамен';
-    document.getElementById('form-exam-room').value = '';
-    document.getElementById('form-exam-teacher').value = '';
+    const fields = ['form-exam-id', 'form-exam-date', 'form-exam-time', 'form-exam-subject', 'form-exam-room', 'form-exam-teacher'];
+    fields.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+    });
+
+    const typeEl = document.getElementById('form-exam-type');
+    if (typeEl) typeEl.value = 'Экзамен';
 }
 
-function openEditExamForm(id) {
+function openAddExamModal() {
+    resetExamFormFields();
+
+    const titleEl = document.getElementById('modal-exam-title');
+    if (titleEl) titleEl.textContent = 'Добавить экзамен';
+
+    const delBtn = document.getElementById('btn-delete-exam');
+    if (delBtn) delBtn.classList.add('hidden');
+
+    document.getElementById('exam-modal').classList.remove('hidden');
+}
+function createExamCardHTML(ex) {
+    return `
+        <div class="flex items-center justify-between gap-2">
+            <span class="font-mono text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-200/70 dark:bg-amber-900/60 px-2 py-0.5 rounded-md">
+                ${ex.timeStart}
+            </span>
+            <span class="text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-white/80 dark:bg-slate-900 border border-amber-300 dark:border-amber-700 px-2 py-0.5 rounded-full">
+                ${ex.type || 'Экзамен'}
+            </span>
+        </div>
+        <div class="font-bold text-slate-900 dark:text-slate-100 text-sm leading-snug mt-0.5">${ex.subject}</div>
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+            ${ex.room ? `<span class="text-amber-700 dark:text-amber-400 font-semibold">• ${ex.room}</span>` : ''}
+            ${ex.teacher ? `<span>• ${ex.teacher}</span>` : ''}
+        </div>
+    `;
+}
+
+function openEditExamModal(id) {
     const ex = exams.find(x => x.id === id);
     if (!ex) return;
+
+    resetExamFormFields();
+
     document.getElementById('form-exam-id').value = ex.id;
-    document.getElementById('form-exam-date').value = ex.date;
-    document.getElementById('form-exam-time').value = ex.timeStart;
-    document.getElementById('form-exam-subject').value = ex.subject;
-    document.getElementById('form-exam-type').value = ex.type || "Экзамен";
-    document.getElementById('form-exam-room').value = ex.room || "";
-    document.getElementById('form-exam-teacher').value = ex.teacher || "";
-    document.getElementById('btn-delete-exam').classList.remove('hidden');
+    document.getElementById('form-exam-date').value = ex.date || '';
+    document.getElementById('form-exam-time').value = ex.timeStart || '';
+    document.getElementById('form-exam-subject').value = ex.subject || '';
+    document.getElementById('form-exam-type').value = ex.type || 'Экзамен';
+    document.getElementById('form-exam-room').value = ex.room || '';
+    document.getElementById('form-exam-teacher').value = ex.teacher || '';
+
+    const titleEl = document.getElementById('modal-exam-title');
+    if (titleEl) titleEl.textContent = 'Редактировать экзамен';
+
+    const delBtn = document.getElementById('btn-delete-exam');
+    if (delBtn) delBtn.classList.remove('hidden');
+
     document.getElementById('exam-modal').classList.remove('hidden');
 }
 
 function closeExamModal() {
     document.getElementById('exam-modal').classList.add('hidden');
+    resetExamFormFields();
 }
 
 function saveExam(e) {

@@ -126,6 +126,10 @@ div[id$="-modal"] {
     background: #475569;
 }
 
+.exams-orange {
+    border-color: rgb(203 88 0 / 57%);
+}
+
 @media (min-width: 768px) {
     .calendar-cell {
         font-size: 0.95rem;
@@ -415,3 +419,12 @@ div[id$="-modal"]>div {
         color: #94a3b8;
     }
 }
+
+.dark .dark\:bg-amber-950\/40 {
+    background-color: rgb(30 41 59 / var(--tw-bg-opacity, 1)) !important;
+}
+
+.dark .dark\:border-amber-700\/70 {
+    border-color: rgb(183 92 22 / 70%) !important;
+}
+
