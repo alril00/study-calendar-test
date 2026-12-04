@@ -10,10 +10,10 @@ let skippedLessons = []; // Формат: ["YYYY-MM-DD_lessonId"]
 let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
 
 function safeGetStorage(key) {
-    try { return safeGetStorage(key); } catch (e) { return null; }
+    try { return localStorage.getItem(key); } catch (e) { return null; }
 }
 function safeSetStorage(key, val) {
-    try { safeSetStorage(key, val); } catch (e) { }
+    try { localStorage.setItem(key, val); } catch (e) { }
 }
 
 function loadForcedStudyDays() {
@@ -350,18 +350,28 @@ const dayFullNames = ["", "Понедельник", "Вторник", "Сред�
 // ==========================================
 function initApp() {
     loadSettings();
-    loadSchedule();
-    loadSkippedLessons();
-    loadForcedStudyDays();
+    applyTheme();
+
+    try {
+        loadSchedule();
+        loadSkippedLessons();
+        loadForcedStudyDays();
+    } catch (e) {
+        console.error("Ошибка загрузки расписания:", e);
+    }
+
     if (initWidgetModeIfNeeded()) return;
 
-    loadLessonNotes();
-    applyTheme();
-    updateHeader();
-    populateWeekSelect();
-    renderAll();
-    initCalendarSwipe();
-    checkAppUpdates();
+    try {
+        loadLessonNotes();
+        updateHeader();
+        populateWeekSelect();
+        renderAll();
+        initCalendarSwipe();
+        checkAppUpdates();
+    } catch (e) {
+        console.error("Ошибка отрисовки интерфейса:", e);
+    }
 }
 
 
@@ -421,8 +431,6 @@ function loadSchedule() {
         appSettings.startDate = widgetStart;
     }
 
-    const hash = window.location.hash;
-    // if (hash.startsWith('#data=')) {
     const rawData = hashParams.get('data') || (window.location.hash.startsWith('#data=') ? window.location.hash.substring(6) : null);
     if (rawData) {
         let parsedData = null;
@@ -473,18 +481,17 @@ function loadSchedule() {
                     if (parsedData.sessionEnd) active.sessionEnd = parsedData.sessionEnd;
                     applyProfileData(active);
                 }
+                saveProfiles();
+                showNotification("Расписание загружено!");
             }
-            saveProfiles();
-            if (!isWidgetMode) showNotification("Расписание загружено!");
         } else if (!isWidgetMode) {
             alert("Ошибка: не удалось распознать расписание из ссылки.");
         }
-
-        // }
     }
 
-
-    saveProfiles();
+    if (!isWidgetMode) {
+        saveProfiles();
+    }
     renderProfileUI();
 }
 
