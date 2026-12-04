@@ -10,21 +10,21 @@ let skippedLessons = []; // Формат: ["YYYY-MM-DD_lessonId"]
 let forcedStudyDays = []; // Даты 'YYYY-MM-DD', когда вуз учится несмотря на праздник
 
 function safeGetStorage(key) {
-    try { return localStorage.getItem(key); } catch (e) { return null; }
+    try { return safeGetStorage(key); } catch (e) { return null; }
 }
 function safeSetStorage(key, val) {
-    try { localStorage.setItem(key, val); } catch (e) { }
+    try { safeSetStorage(key, val); } catch (e) { }
 }
 
 function loadForcedStudyDays() {
-    const saved = localStorage.getItem("study_calendar_forced_days_v1");
+    const saved = safeGetStorage("study_calendar_forced_days_v1");
     if (saved) {
         try { forcedStudyDays = JSON.parse(saved); } catch (e) { forcedStudyDays = []; }
     }
 }
 
 function saveForcedStudyDays() {
-    localStorage.setItem("study_calendar_forced_days_v1", JSON.stringify(forcedStudyDays));
+    safeSetStorage("study_calendar_forced_days_v1", JSON.stringify(forcedStudyDays));
 }
 
 function getActiveProfile() {
@@ -120,11 +120,11 @@ function saveProfiles() {
     }
 
 
-    localStorage.setItem("study_calendar_profiles_v1", JSON.stringify({
+    safeSetStorage("study_calendar_profiles_v1", JSON.stringify({
         activeProfileId,
         profiles
     }));
-    localStorage.setItem("study_calendar_schedule_v2", JSON.stringify(schedule));
+    safeSetStorage("study_calendar_schedule_v2", JSON.stringify(schedule));
 
 }
 
@@ -180,14 +180,14 @@ function getDateKey(dateObj) {
 }
 
 function loadSkippedLessons() {
-    const saved = localStorage.getItem("study_calendar_skipped_v2");
+    const saved = safeGetStorage("study_calendar_skipped_v2");
     if (saved) {
         try { skippedLessons = JSON.parse(saved); } catch (e) { skippedLessons = []; }
     }
 }
 
 function saveSkippedLessons() {
-    localStorage.setItem("study_calendar_skipped_v2", JSON.stringify(skippedLessons));
+    safeSetStorage("study_calendar_skipped_v2", JSON.stringify(skippedLessons));
 }
 
 function skipLessonForDate(dateObj, lessonId) {
@@ -210,14 +210,14 @@ function restoreSkippedForDate(dateObj) {
 let lessonNotes = {}; // Формат: { "YYYY-MM-DD_lessonId": "Текст ДЗ" }
 
 function loadLessonNotes() {
-    const saved = localStorage.getItem("study_calendar_notes_v1");
+    const saved = safeGetStorage("study_calendar_notes_v1");
     if (saved) {
         try { lessonNotes = JSON.parse(saved); } catch (e) { lessonNotes = {}; }
     }
 }
 
 function saveLessonNotesToStorage() {
-    localStorage.setItem("study_calendar_notes_v1", JSON.stringify(lessonNotes));
+    safeSetStorage("study_calendar_notes_v1", JSON.stringify(lessonNotes));
 }
 
 function getLessonNote(dateObj, lessonId) {
@@ -305,7 +305,7 @@ function syncSettingsInputs() {
 }
 
 function loadSettings() {
-    const saved = localStorage.getItem("study_calendar_settings_v2");
+    const saved = safeGetStorage("study_calendar_settings_v2");
     if (saved) {
         try {
             appSettings = { ...appSettings, ...JSON.parse(saved) };
@@ -329,7 +329,7 @@ function saveSettings() {
     appSettings.useHolidays = document.getElementById('settings-holidays-toggle')?.checked ?? true;
 
     // Сохраняем в localStorage ПОСЛЕ чтения всех полей
-    localStorage.setItem("study_calendar_settings_v2", JSON.stringify(appSettings));
+    safeSetStorage("study_calendar_settings_v2", JSON.stringify(appSettings));
     saveProfiles();
     applyTheme();
     updateHeader();
@@ -381,7 +381,7 @@ function applyTheme() {
 }
 
 function loadSchedule() {
-    const savedProfilesRaw = localStorage.getItem("study_calendar_profiles_v1");
+    const savedProfilesRaw = safeGetStorage("study_calendar_profiles_v1");
     if (savedProfilesRaw) {
         try {
             const parsed = JSON.parse(savedProfilesRaw);
@@ -394,7 +394,7 @@ function loadSchedule() {
 
     if (profiles.length === 0) {
         let oldSchedule = [];
-        const savedOld = localStorage.getItem('study_calendar_schedule_v2');
+        const savedOld = safeGetStorage('study_calendar_schedule_v2');
         if (savedOld) {
             try { oldSchedule = JSON.parse(savedOld); } catch (e) { }
         }
@@ -410,34 +410,22 @@ function loadSchedule() {
 
     const active = getActiveProfile();
     activeProfileId = active.id;
-    // schedule = active.schedule || [];
-    // if (active.startDate) {
-    //     exams = active.exams || [];
-    //     if (active.sessionStart !== undefined) appSettings.sessionStart = active.sessionStart;
-    //     if (active.sessionEnd !== undefined) appSettings.sessionEnd = active.sessionEnd;
-    //     if (active.vacationStart !== undefined) appSettings.vacationStart = active.vacationStart;
-    //     if (active.vacationEnd !== undefined) appSettings.vacationEnd = active.vacationEnd;
-    //     syncSettingsInputs();
-
-    //     appSettings.startDate = active.startDate;
-    //     const startInput = document.getElementById('settings-start-date');
-    //     if (startInput) startInput.value = appSettings.startDate;
-    // }
 
     applyProfileData(active);
 
     const urlParams = new URLSearchParams(window.location.search);
-    const isWidgetMode = urlParams.get('widget') === '1';
-    const widgetStart = urlParams.get('start');
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const isWidgetMode = urlParams.get('widget') === '1' || hashParams.get('widget') === '1';
+    const widgetStart = urlParams.get('start') || hashParams.get('start');
     if (isWidgetMode && widgetStart) {
         appSettings.startDate = widgetStart;
     }
 
     const hash = window.location.hash;
-    if (hash.startsWith('#data=')) {
-        const rawData = hash.substring(6);
+    // if (hash.startsWith('#data=')) {
+    const rawData = hashParams.get('data') || (window.location.hash.startsWith('#data=') ? window.location.hash.substring(6) : null);
+    if (rawData) {
         let parsedData = null;
-
         try {
             parsedData = parseSharePayload(rawData);
         } catch (e) {
@@ -454,6 +442,8 @@ function loadSchedule() {
                 active.exams = parsedData.exams || [];
                 schedule = active.schedule;
                 exams = active.exams;
+                if (parsedData.sessionStart) appSettings.sessionStart = parsedData.sessionStart;
+                if (parsedData.sessionEnd) appSettings.sessionEnd = parsedData.sessionEnd;
             } else {
                 const asNew = confirm(
                     "Найдено расписание по ссылке!\n\n" +
@@ -489,6 +479,8 @@ function loadSchedule() {
         } else if (!isWidgetMode) {
             alert("Ошибка: не удалось распознать расписание из ссылки.");
         }
+
+        // }
     }
 
 
@@ -1230,14 +1222,14 @@ function closeSettingsModal() { document.getElementById('settings-modal').classL
 
 function checkAppUpdates() {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('widget') === '1') return;
+    if (isWidgetUrl()) return;
 
-    const seenVersion = localStorage.getItem("study_calendar_version");
-    const hasExistingData = localStorage.getItem("study_calendar_profiles_v1") || localStorage.getItem("study_calendar_schedule_v2");
+    const seenVersion = safeGetStorage("study_calendar_version");
+    const hasExistingData = safeGetStorage("study_calendar_profiles_v1") || safeGetStorage("study_calendar_schedule_v2");
 
     if (!seenVersion) {
         if (!hasExistingData) {
-            localStorage.setItem("study_calendar_version", APP_VERSION);
+            safeSetStorage("study_calendar_version", APP_VERSION);
             return;
         }
         openUpdatesModal();
@@ -1251,7 +1243,7 @@ function openUpdatesModal() {
 }
 
 function closeUpdatesModal() {
-    localStorage.setItem("study_calendar_version", APP_VERSION);
+    safeSetStorage("study_calendar_version", APP_VERSION);
     document.getElementById('updates-modal').classList.add('hidden');
 }
 
@@ -1269,12 +1261,17 @@ function closeWidgetModal() {
     document.getElementById('widget-modal').classList.add('hidden');
 }
 
+function isWidgetUrl() {
+    return new URLSearchParams(window.location.search).get('widget') === '1' ||
+        window.location.hash.includes('widget=1');
+}
+
 function copyWidgetLink() {
     const shareUrl = generateShareUrl();
-    const hashPart = shareUrl.includes('#') ? shareUrl.slice(shareUrl.indexOf('#')) : '';
+    const dataPart = shareUrl.includes('#data=') ? shareUrl.split('#data=')[1] : '';
     const baseUrl = window.location.origin + window.location.pathname;
     const startParam = appSettings.startDate ? `&start=${encodeURIComponent(appSettings.startDate)}` : '';
-    const widgetUrl = `${baseUrl}?widget=1${startParam}${hashPart}`;
+    const widgetUrl = `${baseUrl}?widget=1${startParam}#widget=1${startParam}${dataPart ? `&data=${dataPart}` : ''}`;
 
     copyTextToClipboard(widgetUrl);
     showNotification("Ссылка для виджета скопирована!");
@@ -1877,12 +1874,9 @@ function renderAll() {
 }
 
 function initWidgetModeIfNeeded() {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('widget') !== '1') return false; // ← здесь false
-
-
-
-
+    // const params = new URLSearchParams(window.location.search);
+    if (!isWidgetUrl()) return false; // ← здесь false
+    document.documentElement.classList.add('widget-mode');
     document.body.className = 'widget-mode';
     document.body.innerHTML = '';
 

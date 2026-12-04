@@ -1,10 +1,9 @@
-const CACHE_NAME = 'study-calendar-v1';
+const CACHE_NAME = 'study-calendar-v1.6.2';
 const ASSETS = [
     './',
     './index.html',
     './app.js',
-    './style.css',
-    'https://cdn.tailwindcss.com'
+    './style.css'
 ];
 
 //   кэширование файлов
