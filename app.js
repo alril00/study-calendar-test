@@ -1900,12 +1900,17 @@ function initWidgetModeIfNeeded() {
     document.body.appendChild(container);
 }
 
-function openAddExamModal() {
-    document.getElementById('exam-form').reset();
-    document.getElementById('form-exam-id').value = "";
-    document.getElementById('form-exam-date').value = getDateKey(selectedCalendarDate);
-    document.getElementById('btn-delete-exam').classList.add('hidden');
-    document.getElementById('exam-modal').classList.remove('hidden');
+function resetExamFormFields() {
+    const form = document.getElementById('exam-form');
+    if (form) form.reset();
+
+    document.getElementById('form-exam-id').value = '';
+    document.getElementById('form-exam-date').value = '';
+    document.getElementById('form-exam-time').value = '';
+    document.getElementById('form-exam-subject').value = '';
+    document.getElementById('form-exam-type').value = 'Экзамен';
+    document.getElementById('form-exam-room').value = '';
+    document.getElementById('form-exam-teacher').value = '';
 }
 
 function openEditExamForm(id) {
